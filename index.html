@@ -30,6 +30,18 @@ textarea{min-height:72px;resize:vertical}
 .hidden{display:none!important}.muted{color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:25px 8px}
 @media(min-width:560px){main{padding-top:20px}.card{padding:18px}}
 </style>
+ 
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#16834a">
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js");
+  });
+}
+</script>
+ 
 </head>
 <body>
 <header><div class="brand">
