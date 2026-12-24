@@ -1,44 +1,114 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e3a8a"/><stop offset="50%" stop-color="#0f766e"/><stop offset="100%" stop-color="#064e3b"/></linearGradient>
-    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
-    <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#047857"/></linearGradient>
-    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#93c5fd"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient>
-    <linearGradient id="g05" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde68a"/><stop offset="100%" stop-color="#b45309"/></linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="50%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#b45309"/></linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <rect x="128" y="74" width="256" height="126" rx="22" fill="url(#body)"/>
-  <rect x="136" y="82" width="240" height="110" rx="16" fill="#1e293b"/>
-  <path d="M156 96 L156 80 Q156 70 166 70 L210 70 Q220 70 220 80 L220 96 Z" fill="#f8fafc"/>
-  <rect x="162" y="80" width="46" height="5" rx="2.5" fill="#94a3b8"/>
-  <rect x="162" y="90" width="34" height="5" rx="2.5" fill="#94a3b8"/>
-  <rect x="238" y="86" width="126" height="44" rx="10" fill="#020617" stroke="#475569" stroke-width="2"/>
-  <rect x="246" y="94" width="110" height="28" rx="6" fill="#0a1f1a"/>
-  <rect x="252" y="104" width="18" height="8" rx="2" fill="#34d399"/>
-  <rect x="276" y="104" width="18" height="8" rx="2" fill="#34d399"/>
-  <rect x="300" y="104" width="18" height="8" rx="2" fill="#34d399"/>
-  <rect x="324" y="104" width="18" height="8" rx="2" fill="#34d399"/>
-  <g fill="#cbd5e1">
-    <rect x="240" y="140" width="20" height="12" rx="4"/><rect x="266" y="140" width="20" height="12" rx="4"/>
-    <rect x="292" y="140" width="20" height="12" rx="4"/><rect x="318" y="140" width="20" height="12" rx="4"/>
-  </g>
-  <g fill="#34d399"><rect x="344" y="140" width="24" height="12" rx="4"/></g>
-  <polygon points="56,210 456,210 486,370 26,370" fill="#0f172a"/>
-  <polygon points="78,224 434,224 458,354 54,354" fill="#020617"/>
-  <rect x="172" y="224" width="6" height="130" fill="#334155"/>
-  <rect x="334" y="224" width="6" height="130" fill="#334155"/>
-  <rect x="94" y="242" width="72" height="88" rx="6" fill="url(#g5)"/>
-  <rect x="99" y="247" width="62" height="78" rx="4" fill="none" stroke="#d1fae5" stroke-width="1.2"/>
-  <rect x="190" y="238" width="128" height="94" rx="6" fill="url(#g1)"/>
-  <rect x="195" y="243" width="118" height="84" rx="4" fill="none" stroke="#eff6ff" stroke-width="1.2"/>
-  <rect x="342" y="242" width="72" height="88" rx="6" fill="url(#g05)"/>
-  <rect x="347" y="247" width="62" height="78" rx="4" fill="none" stroke="#fef3c7" stroke-width="1.2"/>
-  <polygon points="26,370 486,370 470,434 42,434" fill="url(#metal)"/>
-  <circle cx="256" cy="402" r="16" fill="#64748b"/><circle cx="256" cy="402" r="12" fill="#0f172a"/>
-  <circle cx="256" cy="402" r="8" fill="#e2e8f0"/>
-  <circle cx="410" cy="94" r="40" fill="url(#gold)" stroke="#fff" stroke-width="4"/>
-  <path d="M392 108 L408 92 L418 102 L432 78" fill="none" stroke="#0f172a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M420 76 L434 76 L434 90" fill="none" stroke="#0f172a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cash Drawer PNG Generator</title>
+<style>
+  body { margin:0; min-height:100vh; background:#0b1220; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; font-family:Arial,sans-serif; padding:20px; }
+  canvas { width:256px; height:256px; border-radius:22%; box-shadow:0 20px 40px rgba(0,0,0,.5); }
+  button { background:#10b981; color:#fff; border:none; padding:16px 28px; border-radius:12px; font-size:17px; font-weight:700; cursor:pointer; width:100%; max-width:320px; }
+  #status { color:#94a3b8; font-size:14px; text-align:center; }
+</style>
+</head>
+<body>
+
+<canvas id="c" width="512" height="512"></canvas>
+<button id="dl">⬇ Download cash-drawer-512x512.png</button>
+<div id="status">Tap button to save 512×512 PNG</div>
+
+<script>
+const c = document.getElementById('c');
+const x = c.getContext('2d');
+
+// Background
+const g = x.createLinearGradient(0, 0, 512, 512);
+g.addColorStop(0, '#1e3a8a');
+g.addColorStop(0.5, '#0f766e');
+g.addColorStop(1, '#064e3b');
+x.fillStyle = g;
+x.fillRect(0, 0, 512, 512);
+
+x.fillStyle = 'rgba(255,255,255,0.05)';
+x.beginPath(); x.arc(256, 220, 210, 0, Math.PI * 2); x.fill();
+
+// Register Top
+x.fillStyle = '#334155'; x.beginPath(); x.roundRect(128, 74, 256, 126, 22); x.fill();
+x.fillStyle = '#1e293b'; x.beginPath(); x.roundRect(136, 82, 240, 110, 16); x.fill();
+
+// Receipt Roll
+x.fillStyle = '#f8fafc'; x.beginPath(); x.roundRect(156, 70, 64, 26, 8); x.fill();
+x.fillStyle = '#94a3b8'; x.fillRect(162, 80, 46, 5); x.fillRect(162, 90, 34, 5);
+
+// Screen
+x.fillStyle = '#020617'; x.beginPath(); x.roundRect(238, 86, 126, 44, 10); x.fill();
+x.fillStyle = '#34d399'; x.font = 'bold 22px monospace'; x.textAlign = 'center'; x.fillText('0.00', 301, 116);
+
+// Keypad
+x.fillStyle = '#cbd5e1';
+for (let i = 0; i < 4; i++) { x.beginPath(); x.roundRect(240 + i * 26, 140, 20, 12, 4); x.fill(); }
+x.fillStyle = '#34d399'; x.beginPath(); x.roundRect(344, 140, 24, 12, 4); x.fill();
+
+// Drawer
+x.fillStyle = '#0f172a';
+x.beginPath(); x.moveTo(56,210); x.lineTo(456,210); x.lineTo(486,370); x.lineTo(26,370); x.closePath(); x.fill();
+x.fillStyle = '#020617';
+x.beginPath(); x.moveTo(78,224); x.lineTo(434,224); x.lineTo(458,354); x.lineTo(54,354); x.closePath(); x.fill();
+x.fillStyle = '#334155'; x.fillRect(172,224,6,130); x.fillRect(334,224,6,130);
+
+function drawNote(nx, ny, nw, nh, c1, c2, label, fs) {
+  const gr = x.createLinearGradient(nx, ny, nx+nw, ny+nh);
+  gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  x.fillStyle = gr; x.beginPath(); x.roundRect(nx, ny, nw, nh, 6); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 1.5;
+  x.beginPath(); x.roundRect(nx+5, ny+5, nw-10, nh-10, 4); x.stroke();
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(nx+20, ny+24, 6.5, 0, Math.PI*2); x.fill();
+  x.fillStyle = c2; x.beginPath(); x.arc(nx+23.5, ny+21.5, 5.5, 0, Math.PI*2); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold ' + fs + 'px Arial'; x.textAlign = 'center';
+  x.fillText(label, nx + nw/2, ny + nh - 14);
+}
+
+drawNote(94, 242, 72, 88, '#34d399', '#047857', '5000', 17);
+drawNote(190, 238, 128, 94, '#93c5fd', '#1d4ed8', '1000', 22);
+drawNote(342, 242, 72, 88, '#fde68a', '#b45309', '500', 17);
+
+// Metal Front
+const m = x.createLinearGradient(0,370,0,434);
+m.addColorStop(0, '#ffffff'); m.addColorStop(1, '#cbd5e1');
+x.fillStyle = m; x.beginPath(); x.moveTo(26,370); x.lineTo(486,370); x.lineTo(470,434); x.lineTo(42,434); x.closePath(); x.fill();
+
+// Lock
+x.fillStyle = '#64748b'; x.beginPath(); x.arc(256,402,16,0,Math.PI*2); x.fill();
+x.fillStyle = '#0f172a'; x.beginPath(); x.arc(256,402,12,0,Math.PI*2); x.fill();
+x.fillStyle = '#e2e8f0'; x.beginPath(); x.arc(256,402,8,0,Math.PI*2); x.fill();
+x.fillStyle = '#0f172a'; x.beginPath(); x.arc(256,400,3,0,Math.PI*2); x.fill(); x.fillRect(254.5,401,3,8);
+
+// Gold Arrow
+const gg = x.createLinearGradient(370,54,450,134);
+gg.addColorStop(0, '#fef3c7'); gg.addColorStop(0.5, '#fbbf24'); gg.addColorStop(1, '#b45309');
+x.fillStyle = gg; x.beginPath(); x.arc(410,94,40,0,Math.PI*2); x.fill();
+x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+x.strokeStyle = '#0f172a'; x.lineWidth = 7; x.lineCap = 'round'; x.lineJoin = 'round';
+x.beginPath(); x.moveTo(392,108); x.lineTo(408,92); x.lineTo(418,102); x.lineTo(432,78); x.stroke();
+x.beginPath(); x.moveTo(420,76); x.lineTo(434,76); x.lineTo(434,90); x.stroke();
+
+// Text
+x.fillStyle = '#ffffff'; x.font = '900 56px Arial'; x.textAlign = 'center';
+x.fillText('Cash Drawer', 256, 480);
+
+// Download
+document.getElementById('dl').addEventListener('click', () => {
+  const status = document.getElementById('status');
+  c.toBlob(blob => {
+    if (!blob) { status.textContent = 'Failed — try Chrome.'; return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'cash-drawer-512x512.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = '✅ Saved: cash-drawer-512x512.png';
+  }, 'image/png');
+});
+</script>
+</body>
+</html>
