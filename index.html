@@ -54,6 +54,7 @@ nav button.active{color:#111827;font-weight:700} .ico{font-size:20px}
 <label>Note / Reason</label><input id="fNote" type="text" placeholder="Reason">
 <div class="row"><div><label>Date</label><input id="fDate" type="date"></div><div><label>Time</label><input id="fTime" type="time"></div></div>
 <div id="formDenoms" style="margin-top:12px"></div>
+<div id="notesTotal" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:10px;margin-top:10px;font-weight:700">Notes Total: Rs. 0</div>
 <div class="actions" style="margin-top:14px"><button class="btn" style="flex:1" onclick="saveEntry()">Save Transaction</button><button class="btn light" onclick="go('dashboard')">Cancel</button></div>
 </div>
 </section>
@@ -64,43 +65,4 @@ nav button.active{color:#111827;font-weight:700} .ico{font-size:20px}
 
 <section id="settingsPage" class="hidden">
 <div class="card"><h2>Opening Balance</h2><p class="muted" style="font-size:13px">Set today's opening notes. This is your starting cash.</p><div id="openingDenoms"></div><button class="btn" style="width:100%;margin-top:14px" onclick="saveOpening()">Save Opening Balance</button></div>
-<div class="card"><h2>Backup & Restore</h2><p class="muted" style="font-size:13px">Export a backup file regularly. Keep it somewhere safe.</p><div class="actions"><button class="btn" onclick="exportBackup()">Export Backup</button><button class="btn light" onclick="document.getElementById('restoreFile').click()">Restore Backup</button></div><input id="restoreFile" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)"><button class="btn out" style="width:100%;margin-top:12px" onclick="if(confirm('Delete all saved transactions and opening balance? Export a backup first.')){localStorage.removeItem(KEY);data=blank();persist();renderAll()}">Delete All Data</button></div>
-</section>
-</main>
-<div id="toast" class="toast"></div>
-<nav>
-<button id="nav-dashboard" class="active" onclick="go('dashboard')"><span class="ico">⌂</span>Home</button>
-<button id="nav-in" onclick="showForm('in')"><span class="ico">＋</span>Receive</button>
-<button id="nav-out" onclick="showForm('out')"><span class="ico">－</span>Cash Out</button>
-<button id="nav-history" onclick="go('historyPage')"><span class="ico">◷</span>History</button>
-<button id="nav-more" onclick="go('settingsPage')"><span class="ico">☰</span>More</button>
-</nav>
-<script>
-const KEY='cash_drawer_v1';
-const DENOMS=[5000,1000,500];
-let editingId=null;
-function blank(){return {opening:{},entries:[]};}
-let data=JSON.parse(localStorage.getItem(KEY)||'null')||blank();
-function persist(){localStorage.setItem(KEY,JSON.stringify(data));}
-function fmt(n){return 'Rs. '+(Number(n)||0).toLocaleString('en-PK');}
-function todayStr(){return new Date().toISOString().slice(0,10);}
-function showToast(msg,ok=true){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show '+(ok?'success':'');setTimeout(()=>{t.className='toast';},2600);}
-function go(page){['dashboard','formPage','historyPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));if(page==='dashboard')document.getElementById('nav-dashboard').classList.add('active');if(page==='historyPage')document.getElementById('nav-history').classList.add('active');if(page==='settingsPage')document.getElementById('nav-more').classList.add('active');if(page==='dashboard')renderDashboard();if(page==='historyPage')renderHistory();if(page==='settingsPage')renderOpening();window.scrollTo(0,0);}
-function denomInputs(containerId,values){const el=document.getElementById(containerId);el.innerHTML='<label>Notes Breakdown (optional)</label>'+DENOMS.map(d=>'<div class="row" style="align-items:center;margin-top:6px"><div style="font-weight:600">'+d+'</div><div><input type="number" inputmode="numeric" min="0" value="" placeholder="0" data-denom="'+d+'" value="'+(values&&values[d]!=null?values[d]:'')+'"></div></div>').join('');}
-function readDenoms(containerId){const out={};document.querySelectorAll('#'+containerId+' input[data-denom]').forEach(i=>{const v=parseInt(i.value||'0',10);if(v>0)out[i.dataset.denom]=v;});return out;}
-function showForm(type){editingId=null;document.getElementById('formTitle').textContent=type==='in'?'Cash Received':'Cash Out';document.getElementById('fType').value=type;document.getElementById('fAmount').value='';document.getElementById('fPerson').value='';document.getElementById('fNote').value='';const now=new Date();document.getElementById('fDate').value=now.toISOString().slice(0,10);document.getElementById('fTime').value=now.toTimeString().slice(0,5);denomInputs('formDenoms',{});go('formPage');}
-function saveEntry(){const type=document.getElementById('fType').value;const amount=parseFloat(document.getElementById('fAmount').value);const person=document.getElementById('fPerson').value.trim();const note=document.getElementById('fNote').value.trim();const date=document.getElementById('fDate').value||todayStr();const time=document.getElementById('fTime').value||'12:00';if(!amount||amount<=0){showToast('Please enter a valid amount',false);return;}if(!person){showToast('Please enter person name',false);return;}const denoms=readDenoms('formDenoms');const entry={id:editingId||Date.now().toString(),type,amount,person,note,date,time,denoms};if(editingId){const ix=data.entries.findIndex(e=>e.id===editingId);if(ix>=0)data.entries[ix]=entry;}else{data.entries.unshift(entry);}editingId=null;persist();renderAll();go('dashboard');showToast('Transaction saved successfully',true);}
-function editEntry(id){const e=data.entries.find(x=>x.id===id);if(!e)return;editingId=id;document.getElementById('formTitle').textContent=e.type==='in'?'Edit Cash Received':'Edit Cash Out';document.getElementById('fType').value=e.type;document.getElementById('fAmount').value=e.amount;document.getElementById('fPerson').value=e.person||'';document.getElementById('fNote').value=e.note||'';document.getElementById('fDate').value=e.date;document.getElementById('fTime').value=e.time||'12:00';denomInputs('formDenoms',e.denoms||{});go('formPage');}
-function deleteEntry(id){if(!confirm('Delete this transaction?'))return;data.entries=data.entries.filter(e=>e.id!==id);persist();renderAll();showToast('Transaction deleted',true);}
-function entryHTML(e){return '<div style="border-bottom:1px solid #eee;padding:10px 0;display:flex;justify-content:space-between;gap:8px"><div><b>'+(e.person||'')+'</b> <span class="badge '+(e.type==='in'?'in':'out')+'">'+(e.type==='in'?'Received':'Cash Out')+'</span><div class="muted" style="font-size:12px">'+(e.note||'')+' • '+e.date+' '+(e.time||'')+'</div></div><div style="text-align:right"><b class="'+(e.type==='in'?'in':'out')+'">'+(e.type==='in'?'+':'-')+fmt(e.amount)+'</b><div><button class="btn light btn small" onclick="editEntry(\''+e.id+'\')">Edit</button> <button class="btn out btn small" onclick="deleteEntry(\''+e.id+'\')">Delete</button></div></div></div>';}
-function renderDashboard(){const today=todayStr();const todays=data.entries.filter(e=>e.date===today);const tin=todays.filter(e=>e.type==='in').reduce((s,e)=>s+e.amount,0);const tout=todays.filter(e=>e.type==='out').reduce((s,e)=>s+e.amount,0);const opening=Object.entries(data.opening||{}).reduce((s,[d,q])=>s+Number(d)*Number(q),0);document.getElementById('sumOpening').textContent=fmt(opening);document.getElementById('sumIn').textContent=fmt(tin);document.getElementById('sumOut').textContent=fmt(tout);document.getElementById('sumBal').textContent=fmt(opening+tin-tout);const notes={};DENOMS.forEach(d=>notes[d]=Number(data.opening?.[d]||0));todays.forEach(e=>{Object.entries(e.denoms||{}).forEach(([d,q])=>{if(notes[d]!=null)notes[d]+=e.type==='in'?Number(q):-Number(q);});});document.getElementById('todayNotes').innerHTML=DENOMS.map(d=>'<tr><td>'+d+'</td><td>'+notes[d]+'</td><td>'+fmt(d*notes[d])+'</td></tr>').join('');document.getElementById('recentList').innerHTML=todays.length?todays.slice(0,5).map(entryHTML).join(''):'<p class="muted">No transactions today yet.</p>';}
-function renderHistory(){const q=(document.getElementById('searchBox').value||'').toLowerCase();const list=data.entries.filter(e=>((e.person||'')+' '+(e.note||'')+' '+e.amount).toLowerCase().includes(q));document.getElementById('historyList').innerHTML=list.length?list.map(entryHTML).join(''):'<p class="muted">No transactions found.</p>';}
-function renderOpening(){const el=document.getElementById('openingDenoms');el.innerHTML=DENOMS.map(d=>'<div class="row" style="align-items:center;margin-top:6px"><div style="font-weight:600">'+d+'</div><div><input type="number" min="0" value="" placeholder="0" data-open="'+d+'" value="'+(data.opening?.[d]||'')+'"></div></div>').join('');}
-function saveOpening(){const o={};document.querySelectorAll('#openingDenoms input[data-open]').forEach(i=>{const v=parseInt(i.value||'0',10);if(v>0)o[i.dataset.open]=v;});data.opening=o;persist();renderAll();showToast('Opening balance saved',true);}
-function exportBackup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cash-drawer-backup-'+todayStr()+'.json';a.click();}
-function restoreBackup(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);if(!data.entries)data=blank();persist();renderAll();showToast('Backup restored',true);}catch(e){showToast('Invalid backup file',false);}};r.readAsText(f);}
-function renderAll(){renderDashboard();renderHistory();renderOpening();}
-renderAll();
-</script>
-</body>
-</html>
+<div class="card"><h2>Backup & Restore</h2><p class="muted" style="font-size:13px">Export a backup file regularly. Keep it somewhere safe.</p><div class="actions"><button class="btn" onclick="exportBackup()">Export Backup</button><button class="btn light" onclick="document.getElementById('restoreFile').click()">Restore Backup</button></div><input id="restoreFile" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)"><button class="btn out" style="width:100%;margin-top:12px" onclick="if(confirm('Delete all saved transactions and opening balance? Export a backup first.')){localStorage.removeItem(KEY);data=blank();persist();renderAll()}">Delete All Data
