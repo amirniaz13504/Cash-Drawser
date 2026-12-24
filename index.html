@@ -1,74 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#176b45">
 <title>Cash Drawer Manager</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,Arial;background:#f0f4f1;color:#17211b}
-header{background:#176b45;color:#fff;padding:16px;position:sticky;top:0;z-index:10}
-header h1{margin:0;font-size:22px}
-header p{margin:4px 0 0;opacity:.85;font-size:13px}
-main{padding:14px 14px 90px;max-width:760px;margin:auto}
-.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 5px rgba(0,0,0,.08)}
-h2{margin:0 0 10px;font-size:17px}
-.muted{color:#6b7280;font-size:13px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:#f7faf8;border:1px solid #e5ede8;border-radius:12px;padding:12px}
-.stat b{font-size:20px;display:block}
-.in{color:#176b45}.out{color:#b42318}
-table{width:100%;border-collapse:collapse}
-th,td{padding:8px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
-input,select{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:15px;margin-top:6px}
-label{font-size:13px;font-weight:600;color:#374151}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.btn{background:#176b45;color:#fff;border:0;padding:11px 14px;border-radius:10px;font-size:14px;cursor:pointer}
-.btn.light{background:#e5e7eb;color:#111}
-.btn.out{background:#fee2e2;color:#991b1b}
-.btn.small{padding:7px 10px;font-size:12px}
-.btn.ghost{background:#eef6f0;color:#176b45;border:1px solid #cfe8d8}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.hidden{display:none!important}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#17211b;color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.toast.success{background:#176b45}
-.toast.error{background:#b42318}
-.badge{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
-.badge.in{background:#d1fae5;color:#065f46}
-.badge.out{background:#fee2e2;color:#991b1b}
-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;display:flex;justify-content:space-around;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-nav button{border:0;background:none;font-size:12px;color:#6b7280;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-nav button.active{color:#176b45;font-weight:700}
-.ico{font-size:20px}
+:root{--green:#176b45;--green2:#e9f5ee;--red:#b42318;--red2:#fff0ee;--bg:#f4f6f5;--card:#fff;--ink:#17211b;--muted:#718078;--line:#e5ebe7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--green);color:white;padding:16px 17px 18px;border-radius:0 0 20px 20px}
+.brand{display:flex;align-items:center;gap:13px}.app-logo{width:58px;height:58px;flex:0 0 58px;display:block;filter:drop-shadow(0 3px 5px #07351f55)}
+header h1{font-size:21px;margin:0 0 3px;line-height:1.2}header small{opacity:.9}
+main{max-width:650px;margin:auto;padding:14px 13px 90px}
+.card{background:var(--card);border-radius:15px;padding:15px;margin:0 0 13px;box-shadow:0 2px 9px #10251a0b}
+.balance{background:var(--green2);color:#155b38;padding:17px;border-radius:14px;margin-top:15px}
+.balance .label{font-size:12px;font-weight:700;letter-spacing:.4px}.balance strong{display:block;font-size:29px;margin:5px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.stat{background:#f5f7f6;border-radius:12px;padding:13px}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:18px;margin-top:5px}
+h2{font-size:17px;margin:0 0 12px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:10px 5px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{border:0;border-radius:11px;padding:13px 12px;font-weight:700;font-size:14px;cursor:pointer;background:var(--green);color:white}.btn.out{background:var(--red)}.btn.light{background:#edf2ef;color:#26382e}.btn.small{padding:8px 10px;font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 3px max(8px,env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:#66736b;font-size:11px;font-weight:600;padding:5px 7px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button.active{color:var(--green)}nav .ico{font-size:19px}
+input,select,textarea{width:100%;border:1px solid #d9e2dc;border-radius:9px;padding:11px;font:inherit;background:white;color:var(--ink);margin-top:5px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 0}
+textarea{min-height:72px;resize:vertical}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.denomrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px}.denomrow label{margin:0}.totalbox{background:#f2f6f3;border-radius:10px;padding:12px;margin:14px 0;font-weight:700}
+.entry{border:1px solid var(--line);border-radius:11px;padding:12px;margin:9px 0}.entry p{margin:5px 0;color:var(--muted);font-size:13px}.tag{font-size:11px;font-weight:700;padding:4px 7px;border-radius:20px}.in{background:var(--green2);color:var(--green)}.outtag{background:var(--red2);color:var(--red)}
+.hidden{display:none!important}.muted{color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:25px 8px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#17211b;color:#fff;padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90%;text-align:center}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.success{background:#176b45}.toast.error{background:#b42318}
+@media(min-width:560px){main{padding-top:20px}.card{padding:18px}}
 </style>
+<link rel="manifest" href="./manifest.json">
 </head>
 <body>
-<header><h1>Cash Drawer Manager</h1><p>Daily cash in / out • Notes count</p></header>
+<header><div class="brand">
+<svg class="app-logo" viewBox="0 0 100 100" role="img" aria-label="Cash Drawer Manager app logo" xmlns="http://www.w3.org/2000/svg">
+ <rect x="3" y="3" width="94" height="94" rx="24" fill="#ffffff"/>
+ <rect x="17" y="20" width="66" height="45" rx="8" fill="#dff3e6" stroke="#176b45" stroke-width="3"/>
+ <path d="M24 31h52M24 42h17M24 53h25" stroke="#176b45" stroke-width="4" stroke-linecap="round"/>
+ <circle cx="67" cy="48" r="13" fill="#176b45"/>
+ <path d="M70 41c-1.5-2-8-2-8 2 0 5 10 2 10 7 0 4-7 6-11 2M67 37v22" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M24 72h52" stroke="#176b45" stroke-width="5" stroke-linecap="round"/>
+ <path d="M31 81h38" stroke="#79bd91" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<div><h1>Cash Drawer Manager</h1><small>Daily collection · Cash payments · Note balance</small></div>
+</div></header>
 <main>
 <section id="dashboard">
-<div class="card"><h2>Today's Summary</h2><div class="grid">
-<div class="stat"><span class="muted">Opening</span><b id="sumOpening">Rs. 0</b></div>
-<div class="stat"><span class="muted">Cash Received</span><b class="in" id="sumIn">Rs. 0</b></div>
-<div class="stat"><span class="muted">Cash Out</span><b class="out" id="sumOut">Rs. 0</b></div>
-<div class="stat"><span class="muted">Expected Balance</span><b id="sumBal">Rs. 0</b></div>
-</div></div>
-<div class="card"><h2>Today's Cash Note Details</h2><table><thead><tr><th>Denomination</th><th>Quantity</th><th>Total</th></tr></thead><tbody id="todayNotes"></tbody></table></div>
-<div class="card"><h2>Recent Transactions</h2><div id="recentList"></div></div>
+ <div class="card">
+  <div class="row"><h2 style="margin:0">Dashboard</h2><span id="todayText" class="muted"></span></div>
+  <div class="balance"><div class="label">CURRENT CASH IN DRAWER</div><strong id="currentBalance">Rs. 0</strong><span id="currentNotes" style="font-size:12px">0 notes</span></div>
+  <div class="stats">
+   <div class="stat"><span>Today's Received</span><b id="todayIn">Rs. 0</b></div>
+   <div class="stat"><span>Today's Cash Out</span><b id="todayOut">Rs. 0</b></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="row"><h2>Today's Cash Note Details</h2><span id="dashDate" class="muted"></span></div>
+  <table><thead><tr><th>Denomination</th><th>Quantity</th><th>Amount</th></tr></thead><tbody id="todayNotes"></tbody></table>
+ </div>
+ <div class="card"><h2>Quick Actions</h2><div class="actions">
+  <button class="btn" onclick="showForm('in')">＋ Cash Received</button>
+  <button class="btn out" onclick="showForm('out')">− Cash Out</button>
+ </div></div>
+ <div class="card"><h2>Recent Transactions</h2><div id="recent"></div></div>
 </section>
-
 <section id="formPage" class="hidden">
-<div class="card" id="entryForm"><h2 id="formTitle">New Entry</h2>
-<label>Type</label><select id="type"><option value="in">Cash Received (+)</option><option value="out">Cash Out (-)</option></select>
-<label>Person / Party</label><input id="person" type="text" placeholder="Name">
-<label>Note / Reason</label><input id="note" type="text" placeholder="Reason">
-<div class="row"><div><label>Date</label><input id="date" type="date"></div><div><label>Time</label><input id="time" type="time"></div></div>
-<div id="entryDenoms" style="margin-top:12px"></div>
-<div id="entryTotal" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:10px;margin-top:10px;font-weight:700">Entry Total: Rs. 0</div>
-<label style="margin-top:10px;display:block">Amount (Rs.)</label><input id="amount" type="number" inputmode="numeric" placeholder="Auto from notes">
-<div class="actions" style="margin-top:14px"><button class="btn" style="flex:1" onclick="saveEntry()">Save Transaction</button><button class="btn light" onclick="cancelEdit()">Cancel</button></div>
-</div>
+ <div class="card">
+  <div class="row"><h2 id="formTitle">Cash Received</h2><button class="btn light small" onclick="go('dashboard')">Back</button></div>
+  <label>Date<input type="date" id="entryDate"></label>
+  <label id="partyLabel">Customer name<input id="party" placeholder="Enter customer name"></label>
+  <label id="purposeLabel" class="hidden">Paid to / Purpose
+   <select id="purpose"><option>Bank</option><option>Salary</option><option>Fuel</option><option>Other</option></select>
+  </label>
+  <label id="otherLabel" class="hidden">Other purpose<input id="otherPurpose" placeholder="Enter purpose"></label>
+  <label>Note / Description<textarea id="description" placeholder="Optional details"></textarea></label>
+  <h2 style="margin-top:18px">Currency Notes</h2>
+  <div id="denomInputs"></div>
+  <div class="totalbox row"><span>Entry Total</span><strong id="entryTotal">Rs. 0</strong></div>
+  <button class="btn" style="width:100%" onclick="saveEntry()">Save Transaction</button>
+ </div>
 </section>
-
 <section id="historyPage" class="hidden">
-<div
+ <div class="card">
+  <h2>Transaction History</h2>
+  <label>Filter by date<input type="date" id="historyDate" onchange="renderHistory()"></label>
+  <label>Search customer / purpose / note<input id="historySearch" placeholder="Search..." oninput="renderHistory()"></label>
+  <div class="row" style="margin-top:12px"><button class="btn light small" onclick="clearHistoryFilter()">Show All</button><span id="historyCount" class="muted"></span></div>
+  <div id="historyList"></div>
+ </div>
+</section>
+<section id="reportsPage" class="hidden">
+ <div class="card">
+  <h2>Daily Report</h2>
+  <label>Select date<input type="date" id="reportDate" onchange="renderReport()"></label>
+  <div id="reportContent"></div>
+ </div>
+</section>
+<section id="settings
