@@ -689,11 +689,16 @@ function copyTextReceipt(){
 }
 function shareTextReceipt(){
  const txt=document.getElementById('receiptText').value;
- if(navigator.share){
-  navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{});
+ if(window.Android&&typeof Android.shareText==='function'){
+  Android.shareText(txt);
   return;
  }
- window.location.href='sms:?body='+encodeURIComponent(txt);
+ if(navigator.share){
+  navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{copyTextReceipt()});
+  return;
+ }
+ copyTextReceipt();
+ msg('Receipt copied. Paste it into your SMS or WhatsApp app.');
 }
 function openReceipt(id){
  const e=data.entries.find(x=>x.id===id);if(!e)return;
