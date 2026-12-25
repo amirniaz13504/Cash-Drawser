@@ -29,6 +29,8 @@ jobs:
           
       - name: Create Android WebView project
         shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
           mkdir -p android/app/src/main/java/com/cashdrawer/app
           mkdir -p android/app/src/main/res/drawable-nodpi
@@ -80,20 +82,33 @@ jobs:
                   applicationId 'com.cashdrawer.app'
                   minSdk 23
                   targetSdk 35
-                  versionCode 1
+                  versionCode ${{ github.run_number }}
                   versionName '1.0'
               }
           }
           GRADLE
 
+          # Same signing key every time, so updates install over the old app.
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/fixed.keystore
+            cat >> android/app/build.gradle <<'GRADLE'
+          android.signingConfigs.debug.storeFile = file('fixed.keystore')
+          android.signingConfigs.debug.storePassword = 'android'
+          android.signingConfigs.debug.keyAlias = 'cashdrawer'
+          android.signingConfigs.debug.keyPassword = 'android'
+          GRADLE
+          else
+            echo "::error::Add the KEYSTORE_B64 secret first (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
           cat > android/app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
               <application
                   android:allowBackup="true"
                   android:label="Cash-Drawer"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:usesCleartextTraffic="true">
+                  >
                   <activity
                       android:name=".MainActivity"
                       android:configChanges="orientation|screenSize|keyboardHidden"
@@ -111,42 +126,156 @@ jobs:
           package com.cashdrawer.app;
 
           import android.app.Activity;
+          import android.content.ContentUris;
+          import android.content.ContentValues;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
+          import android.os.Environment;
+          import android.provider.MediaStore;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+          import java.util.concurrent.ExecutorService;
+          import java.util.concurrent.Executors;
+          import org.json.JSONObject;
 
           public class MainActivity extends Activity {
+              private static final int LINK_DRIVE = 1, RESTORE = 2;
               private WebView webView;
+              private final ExecutorService io = Executors.newSingleThreadExecutor();
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   webView = new WebView(this);
                   setContentView(webView);
-
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
-                  settings.setDatabaseEnabled(true);
-                  settings.setAllowFileAccess(true);
-                  settings.setAllowContentAccess(true);
-                  settings.setJavaScriptCanOpenWindowsAutomatically(true);
-                  settings.setSupportMultipleWindows(false);
-
                   webView.setWebViewClient(new WebViewClient());
                   webView.setWebChromeClient(new WebChromeClient());
+                  webView.addJavascriptInterface(new Bridge(), "Android");
                   webView.loadUrl("file:///android_asset/index.html");
+              }
+
+              private SharedPreferences prefs() { return getSharedPreferences("backup", MODE_PRIVATE); }
+
+              private void js(final String code) {
+                  runOnUiThread(new Runnable() { public void run() { webView.evaluateJavascript(code, null); } });
+              }
+
+              private void write(Uri uri, String text) throws Exception {
+                  try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                      out.write(text.getBytes("UTF-8"));
+                  }
+              }
+
+              /* One file per day, so an earlier day's copy is never overwritten. */
+              private boolean saveToPhone(String json) {
+                  String name = "cash-drawer-backup-" + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()) + ".json";
+                  try {
+                      if (Build.VERSION.SDK_INT < 29) {
+                          File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                          try (FileOutputStream out = new FileOutputStream(new File(dir, name))) { out.write(json.getBytes("UTF-8")); }
+                          return true;
+                      }
+                      String saved = prefs().getString(name, null);
+                      if (saved != null) {
+                          try { write(Uri.parse(saved), json); return true; } catch (Exception gone) { /* file was removed: make a new one */ }
+                      }
+                      ContentValues v = new ContentValues();
+                      v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                      v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                      v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CashDrawer");
+                      Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                      write(uri, json);
+                      prefs().edit().putString(name, uri.toString()).apply();
+                      return true;
+                  } catch (Exception e) { return false; }
+              }
+
+              /* "off" = not linked, "ok" = written, "fail" = could not write. */
+              private String saveToDrive(String json) {
+                  String uri = prefs().getString("drive", null);
+                  if (uri == null) return "off";
+                  try { write(Uri.parse(uri), json); return "ok"; } catch (Exception e) { return "fail"; }
+              }
+
+              private class Bridge {
+                  @JavascriptInterface
+                  public void backup(final String json) {
+                      io.execute(new Runnable() { public void run() {
+                          boolean phone = saveToPhone(json);
+                          js("onBackup(" + phone + ",'" + saveToDrive(json) + "')");
+                      } });
+                  }
+
+                  @JavascriptInterface
+                  public boolean driveLinked() { return prefs().getString("drive", null) != null; }
+
+                  @JavascriptInterface
+                  public void linkDrive() {
+                      Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                      i.addCategory(Intent.CATEGORY_OPENABLE);
+                      i.setType("application/json");
+                      i.putExtra(Intent.EXTRA_TITLE, "cash-drawer-drive-backup.json");
+                      startActivityForResult(i, LINK_DRIVE);
+                  }
+
+                  @JavascriptInterface
+                  public void restore() {
+                      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                      i.addCategory(Intent.CATEGORY_OPENABLE);
+                      i.setType("*/*");
+                      startActivityForResult(i, RESTORE);
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int request, int result, Intent data) {
+                  if (result != RESULT_OK || data == null || data.getData() == null) return;
+                  final Uri uri = data.getData();
+                  if (request == LINK_DRIVE) {
+                      try {
+                          getContentResolver().takePersistableUriPermission(uri,
+                                  Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                          prefs().edit().putString("drive", uri.toString()).apply();
+                          js("onDriveLinked()");
+                      } catch (Exception e) {
+                          js("msg('This location cannot be used for automatic backup.')");
+                      }
+                  } else if (request == RESTORE) {
+                      io.execute(new Runnable() { public void run() {
+                          try (InputStream in = getContentResolver().openInputStream(uri)) {
+                              ByteArrayOutputStream out = new ByteArrayOutputStream();
+                              byte[] buf = new byte[8192];
+                              for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                              js("restoreText(" + JSONObject.quote(out.toString("UTF-8")) + ")");
+                          } catch (Exception e) {
+                              js("msg('Could not read that file.')");
+                          }
+                      } });
+                  }
               }
 
               @Override
               public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+                  if (webView != null && webView.canGoBack()) webView.goBack();
+                  else super.onBackPressed();
               }
           }
           JAVA
