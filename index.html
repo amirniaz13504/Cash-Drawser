@@ -82,6 +82,11 @@ body.outform #formPage .btn[onclick^=saveEntry]{background:#b42318}
 #settingsPage .wide{width:100%;margin-top:12px;padding:11px}
 .item{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid #e8eeea;padding:12px 2px;font:inherit;font-weight:600;color:#17221d;text-align:left}
 .danger{width:100%;background:#fff;color:#b42318;border:1.5px solid #e6b0ab;border-radius:12px;padding:12px;font:inherit;font-weight:700;margin-bottom:12px}
+/* coloured strip behind the phone's status bar */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:44px;background:#1f9d5c;z-index:15}
+body.compact.outform::before{background:#b42318}
+body.compact main{padding-top:54px}
+header{padding-top:52px}
 </style>
  
 </head>
@@ -205,7 +210,7 @@ function balanceAt(date=null){let amount=Number(data.opening.amount)||0;data.ent
 function notesAt(date=null){let n={...data.opening.notes};data.entries.filter(isCash).forEach(e=>{if(!date||e.date<=date)DENOMS.forEach(d=>n[d]=(Number(n[d])||0)+(e.type==='in'?1:-1)*(Number(e.notes[d])||0))});return n}
 function entriesFor(date){return data.entries.filter(e=>e.date===date)}
 function sumType(list,type){return list.filter(e=>e.type===type&&isCash(e)).reduce((s,e)=>s+sumEntry(e),0)}
-function go(page){document.body.classList.toggle('compact',page==='formPage'||page==='settingsPage');window.scrollTo(0,0);['dashboard','formPage','historyPage','reportsPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let nav=page==='dashboard'?'dashboard':page==='historyPage'?'history':page==='settingsPage'?'more':page==='reportsPage'?'more':'';if(nav)document.getElementById('nav-'+nav).classList.add('active');if(page==='dashboard')renderDashboard();if(page==='historyPage')renderHistory();if(page==='reportsPage'){document.getElementById('reportDate').value=today();renderReport()}if(page==='settingsPage')renderSettings()}
+function go(page){if(page!=='formPage')document.body.classList.remove('outform');document.body.classList.toggle('compact',page==='formPage'||page==='settingsPage');window.scrollTo(0,0);['dashboard','formPage','historyPage','reportsPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let nav=page==='dashboard'?'dashboard':page==='historyPage'?'history':page==='settingsPage'?'more':page==='reportsPage'?'more':'';if(nav)document.getElementById('nav-'+nav).classList.add('active');if(page==='dashboard')renderDashboard();if(page==='historyPage')renderHistory();if(page==='reportsPage'){document.getElementById('reportDate').value=today();renderReport()}if(page==='settingsPage')renderSettings()}
 let formType='in',editingId=null;
 function showForm(type){editingId=null;formType=type;document.getElementById('formTitle').textContent=type==='in'?'Cash Received':'Cash Out';document.getElementById('entryDate').value=today();document.getElementById('party').value='';document.getElementById('description').value='';document.getElementById('purpose').value='';document.getElementById('method').value='cash';document.getElementById('payAmount').value='';document.getElementById('partyLabel').classList.toggle('hidden',type==='out');document.getElementById('purposeLabel').classList.toggle('hidden',type==='in');buildDenomInputs();toggleMethod();document.body.classList.toggle('outform',type==='out');go('formPage')}
 function editEntry(id){const e=data.entries.find(x=>x.id===id);if(!e)return;showForm(e.type);editingId=id;const $=i=>document.getElementById(i);$('formTitle').textContent=e.type==='in'?'Edit Cash Received':'Edit Cash Out';$('entryDate').value=e.date;$('description').value=e.description||'';if(e.type==='in')$('party').value=e.party;else $('purpose').value=e.party;$('method').value=isCash(e)?'cash':'cheque';$('payAmount').value=isCash(e)?'':e.amount;DENOMS.forEach(d=>$('q'+d).value=e.notes[d]||'');toggleMethod()}
