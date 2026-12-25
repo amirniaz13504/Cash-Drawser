@@ -113,6 +113,7 @@ header{padding-top:52px}
  <div class="card"><h2>Quick Actions</h2><div class="actions">
   <button class="btn" onclick="showForm('in')">＋ Cash Received</button>
   <button class="btn out" onclick="showForm('out')">− Cash Out</button>
+<button class="btn" onclick="showExchangeForm()">⇄ Change Notes</button>
  </div></div>
  <div class="card"><h2>Recent Transactions</h2><div id="recent"></div></div>
 </section>
@@ -130,6 +131,27 @@ header{padding-top:52px}
   <button class="btn" style="width:100%" onclick="saveEntry()">Save Transaction</button>
  </div>
 </section>
+ <section id="exchangePage" class="hidden">
+ <div class="card">
+  <div class="row">
+   <h2>Change Notes</h2>
+   <button class="btn light small" onclick="go('dashboard')">Back</button>
+  </div>
+  <label>Date<input type="date" id="exchangeDate"></label>
+  <h2>Give (Old Notes)</h2>
+  <label>Denomination<select id="giveDenom"></select></label>
+  <label>Quantity<input type="number" id="giveQty" min="1" value="1"></label>
+  <h2>Receive (New Notes)</h2>
+  <label>Denomination<select id="receiveDenom"></select></label>
+  <label>Quantity<input type="number" id="receiveQty" min="1" value="10"></label>
+  <div class="totalbox">
+   <p>Cash before exchange: <strong id="cashBefore">Rs. 0</strong></p>
+   <p>Cash after exchange: <strong id="cashAfter">Rs. 0</strong></p>
+   <p>Difference: <strong id="exchangeDifference">Rs. 0</strong></p>
+  </div>
+  <button class="btn" style="width:100%" onclick="saveExchange()">Save Exchange</button>
+ </div>
+ </section>
 <section id="historyPage" class="hidden">
  <div class="card">
   <h2>Transaction History</h2>
@@ -206,8 +228,21 @@ function chequeSum(list,type){return sumMethod(list.filter(e=>e.type===type),'ch
 function chequeAt(date=null){const l=data.entries.filter(e=>!date||e.date<=date);return chequeSum(l,'in')-chequeSum(l,'out')}
 const split=(cash,cheque)=>`Cash ${money(cash)} + Cheque ${money(cheque)}`;
 function toggleMethod(){const cash=document.getElementById('method').value==='cash';document.getElementById('cashBox').classList.toggle('hidden',!cash);document.getElementById('amountLabel').classList.toggle('hidden',cash);calcEntry()}
-function balanceAt(date=null){let amount=Number(data.opening.amount)||0;data.entries.filter(isCash).forEach(e=>{if(!date||e.date<=date)amount+=(e.type==='in'?1:-1)*sumEntry(e)});return amount}
-function notesAt(date=null){let n={...data.opening.notes};data.entries.filter(isCash).forEach(e=>{if(!date||e.date<=date)DENOMS.forEach(d=>n[d]=(Number(n[d])||0)+(e.type==='in'?1:-1)*(Number(e.notes[d])||0))});return n}
+function balanceAt(date=null){let amount=Number(data.opening.amount)||0;data.entries.filter(isCash).forEach(e=>{if(!date||e.date<=date)amount+=(e.type==='in'?1:-1)*sumEntry(e)});return amount}function notesAt(date=null){
+ let n={...data.opening.notes};
+ data.entries.forEach(e=>{
+  if(date && e.date>date)return;
+  if(e.type==='exchange'){
+   n[e.giveDenom]=(Number(n[e.giveDenom])||0)-Number(e.giveQty||0);
+   n[e.receiveDenom]=(Number(n[e.receiveDenom])||0)+Number(e.receiveQty||0);
+  }else if(isCash(e)&&(e.type==='in'||e.type==='out')){
+   DENOMS.forEach(d=>{
+    n[d]=(Number(n[d])||0)+(e.type==='in'?1:-1)*(Number(e.notes[d])||0);
+   });
+  }
+ });
+ return n;
+}
 function entriesFor(date){return data.entries.filter(e=>e.date===date)}
 function sumType(list,type){return list.filter(e=>e.type===type&&isCash(e)).reduce((s,e)=>s+sumEntry(e),0)}
 function go(page){if(page!=='formPage')document.body.classList.remove('outform');document.body.classList.toggle('compact',page==='formPage'||page==='settingsPage');window.scrollTo(0,0);['dashboard','formPage','historyPage','reportsPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let nav=page==='dashboard'?'dashboard':page==='historyPage'?'history':page==='settingsPage'?'more':page==='reportsPage'?'more':'';if(nav)document.getElementById('nav-'+nav).classList.add('active');if(page==='dashboard')renderDashboard();if(page==='historyPage')renderHistory();if(page==='reportsPage'){document.getElementById('reportDate').value=today();renderReport()}if(page==='settingsPage')renderSettings()}
