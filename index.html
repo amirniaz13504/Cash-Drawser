@@ -118,15 +118,15 @@ header{padding-top:52px}
 <section id="dashboard">
  <div class="card">
   <div class="row"><h2 style="margin:0">Dashboard</h2><input type="date" id="dashDateInput" onchange="renderDashboard()"></div>
-  <div class="balance"><div class="label" id="balanceTitle">TOTAL IN DRAWER (CASH + CHEQUE)</div><strong id="currentBalance">Rs. 0</strong><div id="currentSplit" style="font-weight:700;margin-bottom:4px"></div><span id="currentNotes" style="font-size:12px">0 notes</span></div>
+  <div class="balance"><div class="label" id="balanceTitle">TOTAL CASH IN DRAWER</div><strong id="currentBalance">Rs. 0</strong><div id="currentSplit" style="font-weight:700;margin-bottom:4px"></div><span id="currentNotes" style="font-size:12px">0 notes</span></div>
   <div class="stats">
-   <div class="stat"><span>Today's Received</span><b id="todayIn">Rs. 0</b><small id="todayInSplit" style="display:block"></small></div>
-   <div class="stat"><span>Today's Cash Out</span><b id="todayOut">Rs. 0</b><small id="todayOutSplit" style="display:block"></small></div>
+   <div class="stat"><span>Today's Cash Received</span><b id="todayIn">Rs. 0</b><small id="todayInSplit" class="hidden"></small></div>
+   <div class="stat"><span>Today's Cash Out</span><b id="todayOut">Rs. 0</b><small id="todayOutSplit" class="hidden"></small></div>
    
   </div>
  </div>
  <div class="card">
-  <div class="row"><h2>Today's Cash Note Details</h2><span id="dashDate" class="muted"></span></div>
+  <div class="row"><h2>Today's Cash Note Details</h2><div class="row" style="gap:8px"><span id="todayNotesCash" style="font-weight:700;color:#146c5f;font-size:13px"></span><span id="dashDate" class="muted"></span></div></div>
   <table><thead><tr><th>Denomination</th><th>Quantity</th><th>Amount</th></tr></thead><tbody id="todayNotes"></tbody></table>
  </div>
  <div class="card"><h2>Quick Actions</h2><div class="actions">
@@ -222,6 +222,14 @@ header{padding-top:52px}
   <button class="item" onclick="pickBackup()"><span>Restore backup</span><span>›</span></button>
   <input id="restoreFile" type="file" accept="application/json" class="hidden" onchange="restoreBackup(event)">
  </div>
+ <div class="card">
+  <h3>Receipt business info</h3>
+  <p class="hint">Shown at the top of printed/shared receipts instead of the app name.</p>
+  <label>Business name<input id="bizName" placeholder="e.g. Al-Madina Traders"></label>
+  <label>Contact number<input id="bizPhone" placeholder="e.g. 0300-1234567"></label>
+  <label>Address / Tagline<input id="bizInfo" placeholder="e.g. Main Bazar, Abbottabad"></label>
+  <button class="btn wide" onclick="saveBusiness()">Save business info</button>
+ </div>
  <button class="danger" onclick="deleteAll()">Delete all data</button>
 </section>
 </main>
@@ -234,6 +242,10 @@ header{padding-top:52px}
    <button class="btn small" onclick="shareReceipt()">Share</button>
    <button class="btn light small" onclick="saveReceipt()">Save</button>
    <button class="btn light small" onclick="printReceipt()">Print</button>
+  </div>
+  <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+   <div class="row" style="margin-bottom:6px"><strong style="font-size:13px">Text Receipt (SMS / WhatsApp)</strong><div class="row" style="gap:6px"><button class="btn light small" onclick="copyTextReceipt()">Copy</button><button class="btn small" onclick="shareTextReceipt()">Send SMS</button></div></div>
+   <textarea id="receiptText" readonly rows="8" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;background:#f8faf9"></textarea>
   </div>
  </div>
 </div>
@@ -357,16 +369,17 @@ function editEntry(id){const e=data.entries.find(x=>x.id===id);if(!e)return;show
 function buildDenomInputs(){document.getElementById('denomInputs').innerHTML='<div class="nrow nhead"><span>Denomination</span><span>Quantity</span><span>Amount</span></div>'+DENOMS.map(d=>`<div class="nrow"><b>${d}</b><input type="number" inputmode="numeric" min="0" step="1" id="q${d}" aria-label="Quantity of ${d}" oninput="calcEntry()"><input disabled id="a${d}" value="0" aria-label="Amount of ${d}"></div>`).join('');calcEntry()}
 function calcEntry(){let t=0;DENOMS.forEach(d=>{let q=Math.max(0,parseInt((document.getElementById('q'+d)||{}).value)||0),a=q*d;t+=a;let el=document.getElementById('a'+d);if(el)el.value=a.toLocaleString('en-PK')});const m=document.getElementById('method').value;document.getElementById('entryTotal').textContent=money(byNotes()?t:Number(document.getElementById('payAmount').value)||0)}
 function saveEntry(){let date=document.getElementById('entryDate').value;if(!date){msg('Please select a date.');return}const method=document.getElementById('method').value,cash=method==='cash';const counted=byNotes();let notes={};if(counted)DENOMS.forEach(d=>notes[d]=Math.max(0,parseInt(document.getElementById('q'+d).value)||0));let amount=counted?totalNotes(notes):Number(document.getElementById('payAmount').value)||0;if(amount<=0){msg(counted?'Enter at least one note quantity.':'Enter the amount.');return}let party=formType==='in'?document.getElementById('party').value.trim():document.getElementById('purpose').value.trim();if(!party){msg('Please enter the customer or purpose.');return}const old=data.entries.find(x=>x.id===editingId);const bal=d=>(cash?balanceAt(d):chequeAt(d))-(old&&isCash(old)===cash&&(!d||old.date<=d)?(old.type==='in'?1:-1)*sumEntry(old):0);const current=Math.max(0,Math.min(bal(null),bal(date)));const save=()=>{const before=data.entries,entry={id:old?old.id:Date.now(),type:formType,date,party,method,amount:counted?undefined:amount,noNotes:cash&&!counted?true:undefined,description:document.getElementById('description').value.trim(),notes,created:old?old.created:new Date().toISOString()};const next=old?before.map(x=>x.id===old.id?entry:x):[...before,entry],short=shortNote(next);if(short){msg(short.loose?`Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.`:formType==='out'&&!old?`Not enough ${short.d} notes in the drawer. Available: ${short.have}`:`This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`);return}data.entries=next;if(!persist()){data.entries=before;return}editingId=null;go('dashboard')};if(formType==='out'&&amount>current){msg((cash?'Not enough cash in the drawer. Available cash: ':'Not enough cheque amount. Available cheques: ')+money(current));return}save()}
-function renderDashboard(){syncDenoms();const di=document.getElementById('dashDateInput');if(di&&!di.value)di.value=today();let t=(di&&di.value)||today(),dt=new Date(t+'T12:00:00'),list=entriesFor(t),cur=notesAt(),day=viewNotes(t);const dd=document.getElementById('dashDate');if(dd)dd.textContent=dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});document.getElementById('currentBalance').textContent=money(balanceAt()+chequeAt());document.getElementById('currentSplit').textContent=split(balanceAt(),chequeAt());document.getElementById('currentNotes').textContent=DENOMS.reduce((s,d)=>s+(Number(cur[d])||0),0).toLocaleString()+' notes in drawer';['in','out'].forEach(k=>{const id=k==='in'?'todayIn':'todayOut',c=sumType(list,k),q=chequeSum(list,k);document.getElementById(id).textContent=money(c+q);document.getElementById(id+'Split').textContent=split(c,q)});document.getElementById('todayNotes').innerHTML=DENOMS.map(d=>`<tr><td>${d}</td><td>${Number(day[d])||0}</td><td>${money(d*(Number(day[d])||0)).replace('Rs. ','')}</td></tr>`).join('')+`<tr><th>Total</th><th>${DENOMS.reduce((s,d)=>s+(Number(day[d])||0),0)}</th><th>${money(totalNotes(day)).replace('Rs. ','')}</th></tr>`;let recent=[...data.entries.map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,4);document.getElementById('recent').innerHTML=recent.length?recent.map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No transactions saved yet.</div>'}
+function renderDashboard(){syncDenoms();const di=document.getElementById('dashDateInput');if(di&&!di.value)di.value=today();let t=(di&&di.value)||today(),dt=new Date(t+'T12:00:00'),list=entriesFor(t),cur=notesAt(),day=viewNotes(t);const dd=document.getElementById('dashDate');if(dd)dd.textContent=dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});const cashBal=balanceAt(),noteCash=totalNotes(day),noteCount=DENOMS.reduce((s,d)=>s+(Number(cur[d])||0),0);document.getElementById('currentBalance').textContent=money(cashBal);document.getElementById('currentSplit').textContent='Notes cash: '+money(totalNotes(cur));document.getElementById('currentNotes').textContent=noteCount.toLocaleString()+' notes in drawer';const tnc=document.getElementById('todayNotesCash');if(tnc)tnc.textContent='Cash: '+money(noteCash);['in','out'].forEach(k=>{const id=k==='in'?'todayIn':'todayOut',c=sumType(list,k);document.getElementById(id).textContent=money(c);document.getElementById(id+'Split').textContent=''});document.getElementById('todayNotes').innerHTML=DENOMS.map(d=>`<tr><td>${d}</td><td>${Number(day[d])||0}</td><td>${money(d*(Number(day[d])||0)).replace('Rs. ','')}</td></tr>`).join('')+`<tr><th>Total</th><th>${DENOMS.reduce((s,d)=>s+(Number(day[d])||0),0)}</th><th>${money(totalNotes(day)).replace('Rs. ','')}</th></tr>`;let recent=[...data.entries.map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,4);document.getElementById('recent').innerHTML=recent.length?recent.map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No transactions saved yet.</div>'}
 function entryHTML(e){return `<div class="entry"><div class="row"><b>${e.type==='in'?'＋ Received':'− Paid'} · ${money(sumEntry(e))}</b><span class="tag ${e.type==='in'?'in':'outtag'}">${isCash(e)?(e.type==='in'?'CASH IN':'CASH OUT'):e.method.toUpperCase()}</span></div><p>${escapeHtml(e.date)} · ${escapeHtml(e.party)}</p>${e.noNotes?'<p>Amount only</p>':isCash(e)?`<p>${DENOMS.map(d=>`${d} × ${e.notes[d]||0}`).join('　')}</p>`:''}${e.description?`<p>${escapeHtml(e.description)}</p>`:''}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`}
 function renderHistory(){let date=document.getElementById('historyDate').value,query=document.getElementById('historySearch').value.toLowerCase();let arr=[...data.entries.filter(e=>(!date||e.date===date)&&(!query||[e.party,e.description,e.date].join(' ').toLowerCase().includes(query))).map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).filter(c=>(!date||c.date===date)&&(!query||[c.description,c.date,c.giveDenom,c.receiveDenom].join(' ').toLowerCase().includes(query))).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);document.getElementById('historyCount').textContent=arr.length+' entries';document.getElementById('historyList').innerHTML=arr.length?arr.map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No matching transactions.</div>'}
 function clearHistoryFilter(){document.getElementById('historyDate').value='';document.getElementById('historySearch').value='';renderHistory()}
 function viewEntry(id){let e=data.entries.find(x=>x.id===id);if(e)msg(`${isCash(e)?(e.type==='in'?'CASH RECEIVED':'CASH OUT'):e.method.toUpperCase()+' RECEIVED'}\nDate: ${e.date}\n${e.type==='in'?'Customer':'Paid to'}: ${e.party}\n${e.noNotes?'Amount only':isCash(e)?DENOMS.map(d=>`${d}: ${e.notes[d]||0} notes = ${money(d*(e.notes[d]||0))}`).join('\n'):''}\nTOTAL: ${money(sumEntry(e))}\nNote: ${e.description||'-'}`)}
 function deleteEntry(id){const short=shortNote(data.entries.filter(e=>e.id!==id));if(short){msg(short.loose?'Cannot delete: cash from this entry is already used. Delete or edit that Cash Out first.':`Cannot delete: ${short.d} notes from this entry are already used. Delete or edit that Cash Out first.`);return}ask('Delete this transaction? Drawer balances will be recalculated.',()=>{data.entries=data.entries.filter(e=>e.id!==id);persist();renderAll();if(!document.getElementById('reportsPage').classList.contains('hidden'))renderReport()})}
-function renderReport(){let date=document.getElementById('reportDate').value||today(),list=entriesFor(date),opening=dayOnly()?0:balanceAt(previousDate(date)),closing=viewCash(date),n=viewNotes(date),openCheque=dayOnly()?0:chequeAt(previousDate(date));document.getElementById('reportContent').innerHTML=`<div class="stats"><div class="stat"><span>Opening Balance</span><b>${money(opening+openCheque)}</b><small style="display:block">${split(opening,openCheque)}</small></div><div class="stat"><span>Closing Balance</span><b>${money(closing+viewCheque(date))}</b><small style="display:block">${split(closing,viewCheque(date))}</small></div><div class="stat"><span>Total Received</span><b>${money((sumType(list,'in'))+(chequeSum(list,'in')))}</b><small style="display:block">${split(sumType(list,'in'),chequeSum(list,'in'))}</small></div><div class="stat"><span>Total Paid</span><b>${money((sumType(list,'out'))+(chequeSum(list,'out')))}</b><small style="display:block">${split(sumType(list,'out'),chequeSum(list,'out'))}</small></div></div><h2 style="margin-top:20px">Closing Note Details</h2><table><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr>${DENOMS.map(d=>`<tr><td>${d}</td><td>${n[d]||0}</td><td>${money(d*(n[d]||0))}</td></tr>`).join('')}<tr><th>Total</th><th>${DENOMS.reduce((s,d)=>s+(n[d]||0),0)}</th><th>${money(totalNotes(n))}</th></tr></table><h2 style="margin-top:20px">Transactions</h2>${([...list,...(data.changes||[]).filter(c=>c.date===date)].length)?[...list.map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).filter(c=>c.date===date).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>a.id-b.id).map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No transactions on this date.</div>'}`}
+function renderReport(){let date=document.getElementById('reportDate').value||today(),list=entriesFor(date),opening=dayOnly()?0:balanceAt(previousDate(date)),closing=viewCash(date),n=viewNotes(date),openCheque=dayOnly()?0:chequeAt(previousDate(date));document.getElementById('reportContent').innerHTML=`<div class="stats"><div class="stat"><span>Opening Cash</span><b>${money(opening)}</b></div><div class="stat"><span>Closing Cash</span><b>${money(closing)}</b></div><div class="stat"><span>Cash Received</span><b>${money(sumType(list,'in'))}</b></div><div class="stat"><span>Cash Paid</span><b>${money(sumType(list,'out'))}</b></div></div><h2 style="margin-top:20px">Closing Note Details</h2><table><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr>${DENOMS.map(d=>`<tr><td>${d}</td><td>${n[d]||0}</td><td>${money(d*(n[d]||0))}</td></tr>`).join('')}<tr><th>Total</th><th>${DENOMS.reduce((s,d)=>s+(n[d]||0),0)}</th><th>${money(totalNotes(n))}</th></tr></table><h2 style="margin-top:20px">Transactions</h2>${([...list,...(data.changes||[]).filter(c=>c.date===date)].length)?[...list.map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).filter(c=>c.date===date).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>a.id-b.id).map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No transactions on this date.</div>'}`}
 function previousDate(date){let d=new Date(date+'T12:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function renderSettings(){markSeg('scope',dayOnly()?'day':'all');renderDrive();renderDenomList();document.getElementById('openingAmount').value=data.opening.amount||0;document.getElementById('openingDenoms').innerHTML='<div class="nrow nhead"><span>Denomination</span><span>Quantity</span><span>Amount</span></div>'+DENOMS.map(d=>`<div class="nrow"><b>${d}</b><input type="number" inputmode="numeric" min="0" id="o${d}" value="${data.opening.notes[d]||''}" aria-label="Opening quantity of ${d}" oninput="this.nextElementSibling.value=money(${d}*(Number(this.value)||0))"><input disabled value="${money(d*(data.opening.notes[d]||0))}" aria-label="Amount of ${d}"></div>`).join('')}
+function renderSettings(){markSeg('scope',dayOnly()?'day':'all');renderDrive();renderDenomList();const b=data.business||{};document.getElementById('bizName').value=b.name||'';document.getElementById('bizPhone').value=b.phone||'';document.getElementById('bizInfo').value=b.info||'';document.getElementById('openingAmount').value=data.opening.amount||0;document.getElementById('openingDenoms').innerHTML='<div class="nrow nhead"><span>Denomination</span><span>Quantity</span><span>Amount</span></div>'+DENOMS.map(d=>`<div class="nrow"><b>${d}</b><input type="number" inputmode="numeric" min="0" id="o${d}" value="${data.opening.notes[d]||''}" aria-label="Opening quantity of ${d}" oninput="this.nextElementSibling.value=money(${d}*(Number(this.value)||0))"><input disabled value="${money(d*(data.opening.notes[d]||0))}" aria-label="Amount of ${d}"></div>`).join('')}
 function saveOpening(){let notes={};DENOMS.forEach(d=>notes[d]=Math.max(0,parseInt(document.getElementById('o'+d).value)||0));let amount=Number(document.getElementById('openingAmount').value)||0;const save=()=>{data.opening={amount,notes};if(!persist())return;renderAll();msg('Opening balance saved.')};if(totalNotes(notes)!==amount)ask(`Your notes total ${money(totalNotes(notes))}, but opening amount is ${money(amount)}. Save anyway?`,save);else save()}
+function saveBusiness(){data.business={name:document.getElementById('bizName').value.trim(),phone:document.getElementById('bizPhone').value.trim(),info:document.getElementById('bizInfo').value.trim()};if(!persist())return;msg('Business info saved.')}
 function hasRecords(){return data.entries.length>0||(data.changes||[]).length>0||Number(data.opening.amount)>0||Object.values(data.opening.notes).some(Number)}
 function renderDrive(){if(window.Android)document.getElementById('driveLabel').textContent=Android.driveLinked()?'Google Drive linked (change)':'Link Google Drive'}
 function linkDrive(){if(window.Android)Android.linkDrive();else msg('Google Drive linking works only in the installed app.')}
@@ -381,51 +394,257 @@ function deleteAll(){ask('Delete all transactions and opening balance? Export a 
 function renderAll(){renderDashboard();if(!document.getElementById('historyPage').classList.contains('hidden'))renderHistory();if(!document.getElementById('settingsPage').classList.contains('hidden'))renderSettings()}
 let lastReceiptFile='receipt.png';
 function drawReceipt(opts){
- const c=document.getElementById('receiptCanvas'),ctx=c.getContext('2d'),W=760;
+ const c=document.getElementById('receiptCanvas'),ctx=c.getContext('2d'),W=540;
+ const biz=data.business||{};
+ const wrap=(txt,maxChars)=>{
+  if(!txt)return[];
+  const words=String(txt).trim().split(/\s+/),lines=[];
+  let cur='';
+  for(const w of words){
+   const next=cur?cur+' '+w:w;
+   if(next.length<=maxChars){cur=next}else{if(cur)lines.push(cur);cur=w.length>maxChars?w.slice(0,maxChars):w}
+  }
+  if(cur)lines.push(cur);
+  return lines;
+ };
  const rows=opts.rows||[];
- const descLines=opts.description?String(opts.description).match(/.{1,42}(\s|$)/g)||[opts.description]:[];
- const H=340+(rows.length?rows.length*44+54:56)+(descLines.length?descLines.length*28+56:0)+130;
+ const descLines=wrap(opts.description||'',38);
+ const addrLines=wrap(biz.info||'',36);
+ const bizName=biz.name||'Cash Drawer Manager';
+ const isOut=opts.badge==='CASH OUT';
+ const accent=isOut?'#c2410c':'#0f766e';
+ const receiptNo='RCP-'+String(opts.id||Date.now()).slice(-6);
+
+ const pad=24;
+ const ix=pad,iw=W-pad*2;
+ const headerH=138+(addrLines.length?addrLines.length*20+8:0);
+ const metaH=172;
+ const tableH=rows.length?(56+rows.length*48+20):74;
+ const descH=descLines.length?(62+descLines.length*26):0;
+ const totalBoxH=112;
+ const signatureH=104;
+ const H=pad*2+headerH+metaH+tableH+descH+totalBoxH+signatureH;
+
  c.width=W;c.height=H;
- ctx.fillStyle='#ffffff';ctx.fillRect(0,0,W,H);
- ctx.fillStyle='#17806b';ctx.fillRect(0,0,W,130);
- ctx.fillStyle='#e8c25a';ctx.fillRect(0,124,W,6);
- ctx.fillStyle='#fff';ctx.font='bold 34px system-ui,sans-serif';ctx.fillText('Cash Drawer Manager',36,62);
- ctx.font='18px system-ui,sans-serif';ctx.fillStyle='#e6f6ee';ctx.fillText(opts.badge,36,98);
- ctx.fillStyle='#17211b';ctx.font='bold 22px system-ui,sans-serif';
- ctx.fillText('Date: '+opts.date,36,176);
- ctx.fillText(opts.partyLabel+': '+opts.party,36,216);
- let y=260;
- ctx.strokeStyle='#e5ebe7';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(36,y);ctx.lineTo(W-36,y);ctx.stroke();y+=38;
- if(rows.length){
-  ctx.fillStyle='#146c5f';ctx.font='bold 18px system-ui,sans-serif';
-  ctx.fillText('Denomination',36,y);ctx.fillText('Qty',360,y);ctx.textAlign='right';ctx.fillText('Amount',W-36,y);ctx.textAlign='left';y+=14;
-  ctx.strokeStyle='#e5ebe7';ctx.beginPath();ctx.moveTo(36,y);ctx.lineTo(W-36,y);ctx.stroke();y+=32;
-  ctx.fillStyle='#17211b';ctx.font='20px system-ui,sans-serif';
-  rows.forEach(r=>{ctx.fillText(r[0],36,y);ctx.fillText(String(r[1]),360,y);ctx.textAlign='right';ctx.fillText(r[2],W-36,y);ctx.textAlign='left';y+=44});
+
+ // Soft warm-ivory outer canvas
+ const bgGrad=ctx.createLinearGradient(0,0,0,H);
+ bgGrad.addColorStop(0,'#f4f1ea');
+ bgGrad.addColorStop(1,'#e9efe9');
+ ctx.fillStyle=bgGrad;ctx.fillRect(0,0,W,H);
+
+ // Main tall voucher card
+ ctx.fillStyle='#ffffff';
+ ctx.beginPath();ctx.roundRect(ix,pad,iw,H-pad*2,20);ctx.fill();
+ ctx.strokeStyle='#d6dfd9';ctx.lineWidth=2;ctx.stroke();
+
+ // Rich emerald-to-teal header with champagne gold trim
+ ctx.save();
+ ctx.beginPath();ctx.roundRect(ix,pad,iw,headerH,[20,20,0,0]);ctx.clip();
+ const hGrad=ctx.createLinearGradient(ix,pad,ix+iw,pad+headerH);
+ if(isOut){
+  hGrad.addColorStop(0,'#7c2d12');
+  hGrad.addColorStop(0.55,'#9a3412');
+  hGrad.addColorStop(1,'#b45309');
  }else{
-  ctx.fillStyle='#718078';ctx.font='20px system-ui,sans-serif';ctx.fillText(opts.emptyText||'Amount only',36,y);y+=48;
+  hGrad.addColorStop(0,'#064e3b');
+  hGrad.addColorStop(0.55,'#0f766e');
+  hGrad.addColorStop(1,'#115e59');
  }
+ ctx.fillStyle=hGrad;ctx.fillRect(ix,pad,iw,headerH);
+ ctx.fillStyle='#eab308';ctx.fillRect(ix,pad+headerH-6,iw,6);
+ ctx.restore();
+
+ // Badge pill centered at top of header
+ ctx.font='700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ const badgeTxt='  '+String(opts.badge||'RECEIPT').toUpperCase()+'  ';
+ const bw=Math.max(128,ctx.measureText(badgeTxt).width+26);
+ const bx=ix+(iw-bw)/2,by=pad+18;
+ ctx.fillStyle='rgba(255,255,255,0.18)';
+ ctx.beginPath();ctx.roundRect(bx,by,bw,28,14);ctx.fill();
+ ctx.strokeStyle='rgba(253,224,71,0.85)';ctx.lineWidth=1.4;ctx.stroke();
+ ctx.fillStyle='#fef9c3';ctx.textAlign='center';
+ ctx.fillText(badgeTxt,ix+iw/2,by+18);
+
+ // Business Name & Contact (centered for tall voucher)
+ const nameLines=wrap(bizName,26);
+ ctx.fillStyle='#ffffff';ctx.font='800 28px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ let hy=pad+78;
+ nameLines.slice(0,2).forEach((ln,idx)=>{ctx.fillText(ln,ix+iw/2,hy+idx*32)});
+ hy+=Math.min(nameLines.length,2)*32-4;
+ if(biz.phone){
+  ctx.fillStyle='#d1fae5';ctx.font='600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText('Tel: '+biz.phone,ix+iw/2,hy);
+  hy+=22;
+ }
+ addrLines.forEach((ln,idx)=>{
+  ctx.fillStyle='#fde68a';ctx.font='400 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText(ln,ix+iw/2,hy+idx*20);
+ });
+ ctx.textAlign='left';
+
+ // Stacked vertical metadata block (better for narrow tall slip)
+ let y=pad+headerH+18;
+ const mx=ix+22,mw=iw-44;
+ ctx.fillStyle='#f8faf9';
+ ctx.beginPath();ctx.roundRect(mx,y,mw,152,14);ctx.fill();
+ ctx.strokeStyle='#e2eae5';ctx.lineWidth=1.5;ctx.stroke();
+
+ const metaRows=[
+  ['RECEIPT NO.',receiptNo],
+  ['DATE',opts.date||'-'],
+  [String(opts.partyLabel||'PARTY').toUpperCase(),opts.party||'-']
+ ];
+ metaRows.forEach(([k,v],idx)=>{
+  const rowY=y+20+idx*46;
+  ctx.fillStyle='#64748b';ctx.font='700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText(k,mx+18,rowY);
+  ctx.textAlign='right';
+  ctx.fillStyle='#0f172a';ctx.font='700 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  const vShort=wrap(String(v),24)[0]||'-';
+  ctx.fillText(vShort,mx+mw-18,rowY+1);
+  ctx.textAlign='left';
+  if(idx<metaRows.length-1){
+   ctx.strokeStyle='#e6ece8';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(mx+16,rowY+16);ctx.lineTo(mx+mw-16,rowY+16);ctx.stroke();
+  }
+ });
+
+ // Denomination breakdown
+ y+=174;
+ if(rows.length){
+  ctx.fillStyle=isOut?'#fff7ed':'#f0fdfa';
+  ctx.beginPath();ctx.roundRect(mx,y,mw,42,[10,10,0,0]);ctx.fill();
+  ctx.fillStyle=accent;ctx.font='700 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText('NOTE / ITEM',mx+16,y+26);
+  ctx.textAlign='center';ctx.fillText('QTY',mx+mw*0.58,y+26);
+  ctx.textAlign='right';ctx.fillText('AMOUNT',mx+mw-16,y+26);
+  ctx.textAlign='left';
+  y+=42;
+
+  rows.forEach((r,idx)=>{
+   const ry=y+idx*48;
+   if(idx%2===1){ctx.fillStyle='#f9fbfa';ctx.fillRect(mx,ry,mw,48)}
+   ctx.fillStyle='#1e293b';ctx.font='600 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+   ctx.fillText(String(r[0]),mx+16,ry+30);
+   ctx.textAlign='center';ctx.fillStyle='#475569';ctx.fillText(String(r[1]),mx+mw*0.58,ry+30);
+   ctx.textAlign='right';ctx.fillStyle='#0f172a';ctx.font='700 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+   ctx.fillText(String(r[2]),mx+mw-16,ry+30);
+   ctx.textAlign='left';
+   ctx.strokeStyle='#e8eeeb';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(mx,ry+48);ctx.lineTo(mx+mw,ry+48);ctx.stroke();
+  });
+  y+=rows.length*48+18;
+ }else{
+  ctx.fillStyle='#64748b';ctx.font='italic 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText(opts.emptyText||'Amount only (no note details)',mx+16,y+30);
+  y+=68;
+ }
+
+ // Remarks / Description
  if(descLines.length){
-  y+=12;ctx.fillStyle='#146c5f';ctx.font='bold 17px system-ui,sans-serif';ctx.fillText('Note / Description',36,y);y+=28;
-  ctx.fillStyle='#17211b';ctx.font='19px system-ui,sans-serif';
-  descLines.forEach(ln=>{ctx.fillText(ln.trim(),36,y);y+=28});
+  const boxH=42+descLines.length*26;
+  ctx.fillStyle='#fffdf7';
+  ctx.beginPath();ctx.roundRect(mx,y,mw,boxH,12);ctx.fill();
+  ctx.strokeStyle='#eadcb3';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.fillStyle='#92400e';ctx.font='700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText('REMARKS',mx+16,y+24);
+  ctx.fillStyle='#334155';ctx.font='500 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  descLines.forEach((ln,idx)=>ctx.fillText(ln,mx+16,y+50+idx*26));
+  y+=boxH+18;
  }
- y+=24;ctx.fillStyle='#e6f6ee';ctx.fillRect(36,y,W-72,72);
- ctx.strokeStyle='#e8c25a';ctx.lineWidth=3;ctx.strokeRect(36,y,W-72,72);
- ctx.fillStyle='#146c5f';ctx.font='bold 24px system-ui,sans-serif';ctx.fillText('TOTAL',56,y+45);
- ctx.textAlign='right';ctx.fillStyle=opts.color||'#176b45';ctx.font='bold 30px system-ui,sans-serif';ctx.fillText(opts.total,W-56,y+46);ctx.textAlign='left';
- ctx.fillStyle='#718078';ctx.font='15px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('Generated by Cash Drawer Manager',W/2,H-24);ctx.textAlign='left';
+
+ // Perforated divider above total
+ ctx.save();
+ ctx.setLineDash([7,7]);
+ ctx.strokeStyle='#cbd5e1';ctx.lineWidth=1.8;
+ ctx.beginPath();ctx.moveTo(ix+14,y);ctx.lineTo(ix+iw-14,y);ctx.stroke();
+ ctx.restore();
+ y+=16;
+
+ // Total card
+ const tGrad=ctx.createLinearGradient(mx,y,mx+mw,y+92);
+ if(isOut){
+  tGrad.addColorStop(0,'#fff7ed');tGrad.addColorStop(1,'#ffedd5');
+ }else{
+  tGrad.addColorStop(0,'#ecfdf5');tGrad.addColorStop(1,'#ccfbf1');
+ }
+ ctx.fillStyle=tGrad;
+ ctx.beginPath();ctx.roundRect(mx,y,mw,92,14);ctx.fill();
+ ctx.strokeStyle=isOut?'#fb923c':'#14b8a6';ctx.lineWidth=2;ctx.stroke();
+
+ ctx.fillStyle='#334155';ctx.font='700 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ ctx.fillText('TOTAL AMOUNT',mx+18,y+28);
+ ctx.fillStyle='#64748b';ctx.font='500 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ ctx.fillText('Official Cash Receipt',mx+18,y+52);
+ ctx.textAlign='right';ctx.fillStyle=accent;ctx.font='800 29px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ ctx.fillText(opts.total,mx+mw-18,y+76);
+ ctx.textAlign='left';
+
+ // Digital verification & footer
+ y+=114;
+ ctx.fillStyle='#f4f8f6';
+ ctx.beginPath();ctx.roundRect(mx,y,mw,40,10);ctx.fill();
+ ctx.strokeStyle='#d6e4dc';ctx.lineWidth=1.2;ctx.stroke();
+ ctx.fillStyle='#0f766e';ctx.font='700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ ctx.fillText('DIGITAL VOUCHER · NO SIGNATURE REQUIRED',mx+14,y+24);
+
+ ctx.textAlign='center';
+ const footText=biz.phone?(bizName+'  ·  '+biz.phone):bizName;
+ ctx.fillStyle='#475569';ctx.font='600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+ ctx.fillText(wrap(footText,44)[0]||footText,ix+iw/2,y+66);
+ ctx.textAlign='left';
+
  lastReceiptFile='receipt-'+opts.date+'.png';
+ buildTextReceipt(opts,receiptNo,bizName);
  document.getElementById('receiptDlg').classList.remove('hidden');
+}
+function buildTextReceipt(opts,receiptNo,bizName){
+ const biz=data.business||{};
+ const lines=[
+  bizName,
+  ...(biz.phone?['Tel: '+biz.phone]:[]),
+  ...(biz.info?[biz.info]:[]),
+  '------------------------------',
+  (opts.badge||'RECEIPT')+' · '+receiptNo,
+  'Date: '+(opts.date||'-'),
+  (opts.partyLabel||'Party')+': '+(opts.party||'-'),
+  '------------------------------'
+ ];
+ if(opts.rows&&opts.rows.length){
+  opts.rows.forEach(r=>lines.push(`${r[0]} x ${r[1]} = ${r[2]}`));
+ }else{
+  lines.push(opts.emptyText||'Amount only (no note details)');
+ }
+ if(opts.description)lines.push('Note: '+opts.description);
+ lines.push('------------------------------');
+ lines.push('TOTAL: '+opts.total);
+ lines.push('Digital voucher · No signature required');
+ document.getElementById('receiptText').value=lines.join('\n');
+}
+function copyTextReceipt(){
+ const el=document.getElementById('receiptText');
+ el.select();el.setSelectionRange(0,el.value.length);
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(el.value).then(()=>msg('Text receipt copied.')).catch(()=>{document.execCommand('copy');msg('Text receipt copied.')});
+ }else{document.execCommand('copy');msg('Text receipt copied.')}
+}
+function shareTextReceipt(){
+ const txt=document.getElementById('receiptText').value;
+ if(navigator.share){
+  navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{});
+  return;
+ }
+ window.location.href='sms:?body='+encodeURIComponent(txt);
 }
 function openReceipt(id){
  const e=data.entries.find(x=>x.id===id);if(!e)return;
  const rows=isCash(e)&&!e.noNotes?DENOMS.filter(d=>Number(e.notes[d])>0).map(d=>[String(d),e.notes[d],money(d*e.notes[d])]):[];
- drawReceipt({badge:e.type==='in'?'CASH RECEIVED':'CASH OUT',date:e.date,partyLabel:e.type==='in'?'Customer':'Paid to',party:e.party,rows,emptyText:e.noNotes?'Amount only':e.method.toUpperCase(),description:e.description||'',total:money(sumEntry(e)),color:e.type==='in'?'#176b45':'#b42318'});
+ drawReceipt({id:e.id,badge:e.type==='in'?'CASH RECEIVED':'CASH OUT',date:e.date,partyLabel:e.type==='in'?'Customer':'Paid to',party:e.party,rows,emptyText:e.noNotes?'Amount only':e.method.toUpperCase(),description:e.description||'',total:money(sumEntry(e)),color:e.type==='in'?'#176b45':'#b42318'});
 }
 function openChangeReceipt(id){
  const x=(data.changes||[]).find(c=>c.id===id);if(!x)return;
- drawReceipt({badge:'NOTE EXCHANGE',date:x.date,partyLabel:'Type',party:'Cash Change',rows:[['Given '+x.giveDenom,x.giveQty,money(x.giveDenom*x.giveQty)],['Received '+x.receiveDenom,x.receiveQty,money(x.receiveDenom*x.receiveQty)]],description:x.description||'',total:money(x.giveDenom*x.giveQty),color:'#176b45'});
+ drawReceipt({id:x.id,badge:'NOTE EXCHANGE',date:x.date,partyLabel:'Type',party:'Cash Change',rows:[['Given '+x.giveDenom,x.giveQty,money(x.giveDenom*x.giveQty)],['Received '+x.receiveDenom,x.receiveQty,money(x.receiveDenom*x.receiveQty)]],description:x.description||'',total:money(x.giveDenom*x.giveQty),color:'#176b45'});
 }
 function saveReceipt(){
  const url=document.getElementById('receiptCanvas').toDataURL('image/png');
@@ -457,14 +676,14 @@ function setLang(v){try{localStorage.setItem('cdm_lang',v);location.reload()}cat
 markSeg('lang',LANG);
 if(LANG==='ur'){
 const T={'Cash Drawer Manager':'کیش ڈرار مینیجر','Daily collection · Cash payments · Note balance':'روزانہ وصولی · نقد ادائیگی · نوٹوں کا حساب',
-'Dashboard':'ڈیش بورڈ','TOTAL IN DRAWER (CASH + CHEQUE)':'دراز میں کل رقم (نقد + چیک)',"Today's Received":'آج کی وصولی',"Today's Cash Out":'آج کی ادائیگی',"Today's Cash Note Details":'آج کے نوٹوں کی تفصیل',
+'Dashboard':'ڈیش بورڈ','TOTAL CASH IN DRAWER':'دراز میں کل نقد رقم',"Today's Cash Received":'آج کی نقد وصولی',"Today's Cash Out":'آج کی نقد ادائیگی',"Today's Cash Note Details":'آج کے نوٹوں کی تفصیل',
 'Denomination':'نوٹ','Note':'نوٹ','Quantity':'تعداد','Amount':'رقم','Total':'کل','Quick Actions':'فوری کام','＋ Cash Received':'＋ رقم وصولی','− Cash Out':'− ادائیگی','⇄ Change Notes':'⇄ نوٹ تبدیل کریں','Recent Transactions':'حالیہ لین دین',
 'Home':'ہوم','Receive':'وصولی','Cash Out':'ادائیگی','History':'ریکارڈ','More':'مزید','Cash Received':'رقم وصولی','Edit Cash Received':'وصولی میں ترمیم','Edit Cash Out':'ادائیگی میں ترمیم','Back':'واپس',
 'Date':'تاریخ','Payment type':'ادائیگی کا طریقہ','Cash':'نقد','Cheque':'چیک','Customer name':'گاہک کا نام','Paid to / Purpose':'کس کو دیا / مقصد','Note / Description':'نوٹ / تفصیل','Amount only (no note details)':'صرف رقم (نوٹوں کی تفصیل کے بغیر)','Amount (Rs.)':'رقم (روپے)','Entry Total':'کل رقم','Save Transaction':'محفوظ کریں',
 'Enter customer name':'گاہک کا نام لکھیں','Type name or purpose':'نام یا مقصد لکھیں','Optional details':'اضافی تفصیل (اختیاری)','Search customer / purpose / note':'گاہک / مقصد / نوٹ تلاش کریں','Search...':'تلاش کریں...','New value, e.g. 100':'نیا نوٹ، مثلاً 100',
 'Change Notes':'نوٹ تبدیل کریں','Edit Note Change':'نوٹ تبدیلی میں ترمیم','Exchange notes without changing the total cash in your drawer.':'کل رقم بدلے بغیر نوٹ تبدیل کریں۔','Give denomination':'دیا جانے والا نوٹ','Give quantity':'دی گئی تعداد','Receive denomination':'لیا جانے والا نوٹ','Receive quantity':'لی گئی تعداد','Value given':'دی گئی رقم','Value received':'لی گئی رقم','Difference':'فرق','Save Change':'تبدیلی محفوظ کریں','⇄ Note Change':'⇄ نوٹ تبدیلی','CASH EXCHANGE':'نوٹ تبدیلی',
 'Transaction History':'لین دین کا ریکارڈ','Filter by date':'تاریخ سے تلاش','Show All':'سب دکھائیں','Daily Report':'روزانہ رپورٹ','Daily report':'روزانہ رپورٹ','Select date':'تاریخ منتخب کریں','Opening Balance':'ابتدائی رقم','Closing Balance':'اختتامی رقم','Total Received':'کل وصولی','Total Paid':'کل ادائیگی','Closing Note Details':'اختتامی نوٹوں کی تفصیل','Transactions':'لین دین',
-'Settings':'سیٹنگز','Cash note details':'نوٹوں کی تفصیل','Today only':'صرف آج','Include previous days':'پچھلے دنوں سمیت','For note details and the Daily Report. The top total always includes the previous balance.':'یہ نوٹوں کی تفصیل اور روزانہ رپورٹ کے لیے ہے۔ اوپر کی کل رقم میں پچھلا بیلنس ہمیشہ شامل ہوتا ہے۔','Note denominations':'نوٹوں کی اقسام','Add':'شامل کریں','Opening balance':'ابتدائی رقم','Set once when you start using the app.':'ایپ شروع کرتے وقت ایک بار درج کریں۔','Opening cash (Rs.)':'ابتدائی نقد رقم (روپے)','Save opening balance':'ابتدائی رقم محفوظ کریں','Reports':'رپورٹس','Backup & restore':'بیک اپ اور بحالی','Backs up automatically after every change.':'ہر تبدیلی کے بعد خود بیک اپ ہوتا ہے۔','Link Google Drive':'گوگل ڈرائیو لنک کریں','Google Drive linked (change)':'گوگل ڈرائیو لنک ہے (تبدیل کریں)','Back up now':'ابھی بیک اپ لیں','Restore backup':'بیک اپ بحال کریں','Delete all data':'سارا ڈیٹا مٹائیں',
+'Receipt business info':'رسید کی کاروباری معلومات','Shown at the top of printed/shared receipts instead of the app name.':'ایپ کے نام کے بجائے رسید کے اوپر ظاہر ہوگی۔','Business name':'کاروبار کا نام','Contact number':'رابطہ نمبر','Address / Tagline':'پتہ / تفصیل','Save business info':'کاروباری معلومات محفوظ کریں','Business info saved.':'کاروباری معلومات محفوظ ہو گئیں۔','Settings':'سیٹنگز','Cash note details':'نوٹوں کی تفصیل','Today only':'صرف آج','Include previous days':'پچھلے دنوں سمیت','For note details and the Daily Report. The top total always includes the previous balance.':'یہ نوٹوں کی تفصیل اور روزانہ رپورٹ کے لیے ہے۔ اوپر کی کل رقم میں پچھلا بیلنس ہمیشہ شامل ہوتا ہے۔','Note denominations':'نوٹوں کی اقسام','Add':'شامل کریں','Opening balance':'ابتدائی رقم','Set once when you start using the app.':'ایپ شروع کرتے وقت ایک بار درج کریں۔','Opening cash (Rs.)':'ابتدائی نقد رقم (روپے)','Save opening balance':'ابتدائی رقم محفوظ کریں','Reports':'رپورٹس','Backup & restore':'بیک اپ اور بحالی','Backs up automatically after every change.':'ہر تبدیلی کے بعد خود بیک اپ ہوتا ہے۔','Link Google Drive':'گوگل ڈرائیو لنک کریں','Google Drive linked (change)':'گوگل ڈرائیو لنک ہے (تبدیل کریں)','Back up now':'ابھی بیک اپ لیں','Restore backup':'بیک اپ بحال کریں','Delete all data':'سارا ڈیٹا مٹائیں',
 'Cancel':'منسوخ','OK':'ٹھیک ہے','Details':'تفصیل','Edit':'ترمیم','Delete':'حذف','CASH IN':'نقد وصولی','CASH OUT':'نقد ادائیگی','CHEQUE':'چیک','Amount only':'صرف رقم','CASH RECEIVED':'نقد وصولی','CHEQUE RECEIVED':'چیک',
 'No transactions saved yet.':'ابھی کوئی لین دین محفوظ نہیں۔','No matching transactions.':'کوئی لین دین نہیں ملا۔','No transactions on this date.':'اس تاریخ کا کوئی لین دین نہیں۔',
 'Enter a note value, for example 100.':'نوٹ کی مالیت لکھیں، مثلاً 100۔','Keep at least one note value.':'کم از کم ایک نوٹ رہنے دیں۔','Could not save. Data was NOT saved.':'محفوظ نہیں ہو سکا۔ ڈیٹا محفوظ نہیں ہوا۔','Please select a date.':'تاریخ منتخب کریں۔','Enter valid denominations and quantities.':'درست نوٹ اور تعداد لکھیں۔','The value given and received must be exactly equal.':'دی اور لی گئی رقم برابر ہونی چاہیے۔','Delete this note exchange? Note quantities will be recalculated.':'یہ نوٹ تبدیلی حذف کریں؟ نوٹوں کی تعداد دوبارہ شمار ہوگی۔','Enter at least one note quantity.':'کم از کم ایک نوٹ کی تعداد لکھیں۔','Enter the amount.':'رقم لکھیں۔','Please enter the customer or purpose.':'گاہک کا نام یا مقصد لکھیں۔','Delete this transaction? Drawer balances will be recalculated.':'یہ لین دین حذف کریں؟ رقم دوبارہ شمار ہوگی۔','Opening balance saved.':'ابتدائی رقم محفوظ ہو گئی۔','Google Drive linking works only in the installed app.':'گوگل ڈرائیو صرف انسٹال شدہ ایپ میں لنک ہوتی ہے۔','Google Drive linked. Your records will be copied there when you save.':'گوگل ڈرائیو لنک ہو گئی۔ محفوظ کرنے پر ریکارڈ وہاں کاپی ہوگا۔','Replace current app data with this backup?':'موجودہ ڈیٹا کو اس بیک اپ سے بدلیں؟','Backup restored.':'بیک اپ بحال ہو گیا۔','Invalid backup file.':'بیک اپ فائل درست نہیں۔','There are no records to back up yet.':'ابھی بیک اپ کے لیے کوئی ریکارڈ نہیں۔','Delete all transactions and opening balance? Export a backup first.':'سارا لین دین اور ابتدائی رقم مٹائیں؟ پہلے بیک اپ لے لیں۔',
