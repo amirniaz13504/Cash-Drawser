@@ -710,6 +710,7 @@ function shareTextReceipt(){
  if(window.Android){
   try{if(typeof Android.composeSms==='function'){Android.composeSms(txt);return}}catch(e){}
   try{if(typeof Android.sendSms==='function'){Android.sendSms(txt);return}}catch(e){}
+  try{if(typeof Android.shareText==='function'){Android.shareText(txt);return}}catch(e){}
  }
  if(navigator.share){
   navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{
