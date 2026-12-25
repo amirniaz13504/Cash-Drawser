@@ -711,9 +711,13 @@ function shareTextReceipt(){
   try{if(typeof Android.composeSms==='function'){Android.composeSms(txt);return}}catch(e){}
   try{if(typeof Android.sendSms==='function'){Android.sendSms(txt);return}}catch(e){}
  }
- const encodedBody=encodeURIComponent(txt);
- const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent||'');
- window.location.href=isIOS?('sms:&body='+encodedBody):('sms:?body='+encodedBody);
+ if(navigator.share){
+  navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{
+   msg('Receipt text copied. Paste it in your SMS app.');
+  });
+  return;
+ }
+ msg('Receipt text copied. Paste it in your SMS app.');
 }
 function openReceipt(id){
  const e=data.entries.find(x=>x.id===id);if(!e)return;
