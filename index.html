@@ -273,6 +273,7 @@ header{padding-top:52px;padding-bottom:14px}
   </div>
   <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
    <div class="row" style="margin-bottom:6px"><strong style="font-size:13px">Text Receipt (SMS / WhatsApp)</strong><div class="row" style="gap:6px"><button class="btn light small" onclick="copyTextReceipt()">Copy</button><button class="btn small" onclick="shareTextReceipt()">Send SMS</button></div></div>
+
    <textarea id="receiptText" readonly rows="8" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.45;background:#f8faf9"></textarea>
   </div>
  </div>
@@ -656,28 +657,37 @@ function drawReceipt(opts){
  buildTextReceipt(opts,receiptNo,bizName);
  document.getElementById('receiptDlg').classList.remove('hidden');
 }
+function toSmsText(s){
+ return String(s||'')
+  .replace(/[\u2018\u2019]/g,"'")
+  .replace(/[\u201C\u201D]/g,'"')
+  .replace(/[\u2013\u2014\u2212]/g,'-')
+  .replace(/\u00D7/g,'x')
+  .replace(/\u2192/g,'->')
+  .replace(/ {2,}/g,' ')
+  .trim();
+}
 function buildTextReceipt(opts,receiptNo,bizName){
  const biz=data.business||{};
- const lines=[
+ const contacts=[];
+ if(biz.phone)contacts.push('Tel: '+biz.phone);
+ const asst=formatAssistantContact(biz);
+ if(asst)contacts.push(asst);
+ const rawLines=[
   bizName,
   ...(biz.info?[biz.info]:[]),
-  ...(biz.phone?['Tel: '+biz.phone]:[]),
-  ...(formatAssistantContact(biz)?['Assistant: '+formatAssistantContact(biz)]:[]),
-  '------------------------------',
-  (opts.badge||'RECEIPT')+' · '+receiptNo,
+  ...(contacts.length?[contacts.join(' | ')]:[]),
+  '--------------------------------',
+  (opts.badge||'RECEIPT')+' \u00B7 '+receiptNo,
   'Date: '+(opts.date||'-'),
   (opts.partyLabel||'Party')+': '+(opts.party||'-'),
-  '------------------------------'
+  ...(opts.rows&&opts.rows.length
+   ? opts.rows.map(r=>`${r[0]} x ${r[1]} = ${r[2]}`)
+   : [opts.emptyText||'Amount only']),
+  ...(opts.description?['Note: '+opts.description]:[]),
+  'TOTAL: '+opts.total
  ];
- if(opts.rows&&opts.rows.length){
-  opts.rows.forEach(r=>lines.push(`${r[0]} x ${r[1]} = ${r[2]}`));
- }else{
-  lines.push(opts.emptyText||'Amount only (no note details)');
- }
- if(opts.description)lines.push('Note: '+opts.description);
- lines.push('------------------------------');
- lines.push('TOTAL: '+opts.total);
- lines.push('Digital voucher · No signature required');
+ const lines=rawLines.map(toSmsText).filter(Boolean);
  document.getElementById('receiptText').value=lines.join('\n');
 }
 function copyTextReceipt(){
@@ -688,17 +698,22 @@ function copyTextReceipt(){
  }else{document.execCommand('copy');msg('Text receipt copied.')}
 }
 function shareTextReceipt(){
- const txt=document.getElementById('receiptText').value;
- if(window.Android&&typeof Android.shareText==='function'){
-  Android.shareText(txt);
-  return;
+ const raw=document.getElementById('receiptText').value;
+ const txt=toSmsText(raw);
+ try{
+  const el=document.getElementById('receiptText');
+  el.value=txt;
+  el.select();el.setSelectionRange(0,txt.length);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).catch(()=>{});
+  else document.execCommand('copy');
+ }catch(e){}
+ if(window.Android){
+  try{if(typeof Android.composeSms==='function'){Android.composeSms(txt);return}}catch(e){}
+  try{if(typeof Android.sendSms==='function'){Android.sendSms(txt);return}}catch(e){}
  }
- if(navigator.share){
-  navigator.share({title:'Cash Receipt',text:txt}).catch(()=>{copyTextReceipt()});
-  return;
- }
- copyTextReceipt();
- msg('Receipt copied. Paste it into your SMS or WhatsApp app.');
+ const encodedBody=encodeURIComponent(txt);
+ const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent||'');
+ window.location.href=isIOS?('sms:&body='+encodedBody):('sms:?body='+encodedBody);
 }
 function openReceipt(id){
  const e=data.entries.find(x=>x.id===id);if(!e)return;
