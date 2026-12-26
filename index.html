@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
     />
-    <meta name="theme-color" content="#176b45" />
+    <meta name="theme-color" content="#f8fbf9" />
     <title>Cash Drawer Manager</title>
 
     <style>
@@ -821,6 +821,47 @@ th,#settingsPage h3{color:#00955a!important}
 nav{border-top:1px solid #e3e9e6!important}
 nav button.active{color:#00955a!important}
 #dashPick{border:1.5px solid #e3e9e6!important}
+
+/* Professional in-app date and time picker */
+.picker-source{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important}
+#entryDateDisplay,#entryTimeDisplay{cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2308764d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") no-repeat right 11px center!important;background-size:18px!important;padding-right:36px!important}
+.entry-picker-backdrop{position:fixed;inset:0;background:rgba(12,28,20,.48);z-index:9998;display:none;align-items:center;justify-content:center;padding:18px}
+.entry-picker-backdrop.open{display:flex}
+.entry-picker{width:min(100%,360px);background:#fff;border-radius:22px;padding:18px;box-shadow:0 18px 60px rgba(0,0,0,.25);color:#20382b}
+.entry-picker-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.entry-picker-top strong{font-size:17px}
+.entry-picker-top button,.picker-nav button{border:0;background:#edf5f0;color:#08764d;border-radius:10px;min-width:38px;height:38px;font-size:19px}
+.picker-month{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.picker-month b{font-size:15px}
+.picker-week,.picker-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.picker-week span{font-size:11px;color:#829087;font-weight:700;padding:7px 0}
+.picker-days button{height:39px;border:0;border-radius:11px;background:#f5f8f6;color:#263b30;font-size:13px}
+.picker-days button:disabled{background:transparent;color:#c4ccc7}
+.picker-days button.selected{background:#08764d;color:white;font-weight:800}
+.picker-days button.today{outline:1px solid #78b998}
+.picker-actions{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.picker-actions button{flex:1;border:0;border-radius:11px;padding:12px;font-weight:750;background:#edf5f0;color:#08764d}
+.picker-actions button.primary{background:#08764d;color:#fff}
+.picker-time-hint{font-size:13px;color:#718078;text-align:center;margin:2px 0 14px}
+.clock-picker{background:#f2f7f4;border:1px solid #dcebe2;border-radius:20px;padding:15px 12px 13px}
+.clock-readout{display:flex;justify-content:center;align-items:center;gap:5px;margin:0 auto 12px}
+.clock-readout button{border:0;border-radius:11px;background:transparent;color:#365447;font-size:29px;font-weight:800;padding:5px 8px;min-width:58px}
+.clock-readout button.active{background:#08764d;color:#fff;box-shadow:0 3px 9px #08764d33}
+.clock-readout .clock-colon{font-size:27px;font-weight:800;color:#365447}
+.clock-face{width:min(100%,270px);aspect-ratio:1;position:relative;margin:0 auto;border-radius:50%;background:#e2eee7;border:1px solid #c8dfd1;box-shadow:inset 0 2px 7px #173d2b12;touch-action:none;user-select:none}
+.clock-face:before{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#08764d;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4}
+.clock-hand{position:absolute;left:50%;top:50%;width:3px;height:36%;background:#08764d;border-radius:4px;transform-origin:50% 100%;z-index:1;pointer-events:none}
+.clock-hand:after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#08764d;left:50%;top:-5px;transform:translateX(-50%)}
+.clock-minute-label{position:absolute;transform:translate(-50%,-50%);color:#527362;font-size:10px;font-weight:700;pointer-events:none}
+.clock-number{position:absolute;transform:translate(-50%,-50%);width:39px;height:39px;border:0;border-radius:50%;background:transparent;color:#234536;font-size:16px;font-weight:700;display:grid;place-items:center;padding:0}
+.clock-number.selected{background:#08764d;color:#fff;box-shadow:0 3px 9px #08764d44}
+.clock-minute-hit{position:absolute;transform:translate(-50%,-50%);width:25px;height:25px;border:0;border-radius:50%;padding:0;background:transparent;color:#234536;font-size:10px;font-weight:750;display:grid;place-items:center;z-index:3;touch-action:manipulation}
+.clock-minute-hit.selected{background:#08764d;color:#fff;box-shadow:0 2px 7px #08764d55}
+.clock-bottom{display:flex;justify-content:center;gap:8px;margin-top:13px}
+.clock-bottom button{border:1px solid #cfe1d5;border-radius:10px;background:#fff;color:#35604b;padding:9px 19px;font-weight:800}
+.clock-bottom button.active{background:#08764d;border-color:#08764d;color:#fff}
+.clock-hint{font-size:12px;color:#718078;text-align:center;margin:10px 0 0}
+
 </style>
   <style id="professional-visual-refresh">
 
@@ -887,7 +928,48 @@ nav button.active{color:#087b50!important}
 .hidden{display:none!important}
 @media(max-width:380px){main{padding-left:11px!important;padding-right:11px!important}.card{padding:15px!important}.balance{padding:20px 16px!important}.balance strong{font-size:30px!important}#dashboard .actions .btn{font-size:12px!important}}
 /* ===== END VISUAL REFRESH ===== */
+/* ===== BALANCED CASH ENTRY LAYOUT ===== */
+#formPage #includePreviousBalance{width:18px!important;height:18px!important;min-height:18px!important;padding:0!important;margin:0!important;flex:0 0 18px!important}
+#formPage #previousBalanceInput{height:36px!important;min-height:36px!important;width:100%!important}
+#formPage .card{padding:13px!important;column-gap:10px!important;row-gap:7px!important;margin:0!important}
+#formPage .card>.row{margin:0 0 3px!important;min-height:38px!important;align-items:center!important;grid-column:1/-1!important}
+#formPage .card>.row .btn{min-height:35px!important;padding:7px 11px!important}
+#formPage #dateFieldLabel,#formPage #timeFieldLabel{grid-column:span 1!important;margin:3px 0!important}
+#formPage #partyLabel,#formPage #purposeLabel{grid-column:1/-1!important;margin:3px 0!important}
+#formPage .card>label:has(#description){grid-column:1/-1!important}
+#formPage label{margin:4px 0!important;font-size:12px!important;line-height:1.25!important}
+#formPage input,#formPage select,#formPage textarea{height:39px!important;min-height:39px!important;padding:7px 9px!important;margin-top:4px!important;border-radius:9px!important;font-size:14px!important}
+#formPage textarea{height:39px!important;min-height:39px!important}
+#formPage #plainLabel{margin:4px 0!important;gap:8px!important;font-size:12px!important}
+#formPage #plain{width:18px!important;height:18px!important;min-height:18px!important;padding:0!important;margin:0!important}
+#formPage #cashBox{margin:2px 0!important;padding:0!important}
+#formPage .nhead{margin-top:5px!important;font-size:11px!important;line-height:1.2!important}
+#formPage .nrow{gap:8px!important;margin-top:5px!important;line-height:1.2!important}
+#formPage .nrow input{height:35px!important;min-height:35px!important;padding:5px 7px!important;font-size:13px!important}
+#formPage .nrow b{font-size:13px!important}
+#formPage .totalbox{margin:7px 0!important;padding:10px 11px!important;min-height:40px!important;font-size:14px!important}
+#formPage .card>.btn{min-height:42px!important;padding:9px 12px!important;font-size:14px!important}
+@media(max-height:650px){#formPage .card{padding:10px!important;row-gap:5px!important}#formPage label{margin:2px 0!important}#formPage input,#formPage select,#formPage textarea{height:35px!important;min-height:35px!important}#formPage .nrow input{height:32px!important;min-height:32px!important}#formPage .totalbox{margin:5px 0!important;padding:8px 10px!important}}
+/* ===== END BALANCED CASH ENTRY LAYOUT ===== */
+
 </style>
+
+<style id="compact-modern-header">
+/* Compact white header with subtle green identity */
+header{
+  background:#ffffff!important;
+  color:#183c2b!important;
+  padding:10px 15px!important;
+  border-radius:0 0 14px 14px!important;
+  border-bottom:1px solid #e5eee8!important;
+  box-shadow:0 2px 9px rgba(20,55,35,.045)!important;
+}
+header .brand{gap:10px!important}
+header .app-logo{width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e1eee6!important;border-radius:12px!important;filter:none!important}
+header h1{color:#145c3b!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.35px!important;margin:0 0 2px!important}
+header small{color:#718078!important;font-size:11px!important;opacity:1!important}
+</style>
+
 </head>
   <body>
     <header>
@@ -912,18 +994,18 @@ nav button.active{color:#087b50!important}
             <input type="date" id="dashDateInput" onchange="renderDashboard()" />
           </div>
           <div class="balance">
-            <div class="label" id="balanceTitle">TOTAL CASH IN DRAWER</div>
+            <div class="label" id="balanceTitle">TOTAL BALANCE</div>
             <strong id="currentBalance">Rs. 0</strong>
-            <div id="currentSplit" style="font-weight: 700; margin-bottom: 4px"></div>
-            <span id="currentNotes" style="font-size: 12px">0 notes</span>
+            <div id="currentSplit" style="font-weight:700;margin-bottom:4px"></div>
+            <span id="currentNotes" style="display:none!important;font-size:12px">0 notes</span>
           </div>
           <div class="stats">
             <div class="stat">
-              <span>Today's Cash Received</span><b id="todayIn">Rs. 0</b
+              <span>Received</span><b id="todayIn">Rs. 0</b
               ><small id="todayInSplit" class="hidden"></small>
             </div>
             <div class="stat">
-              <span>Today's Cash Out</span><b id="todayOut">Rs. 0</b
+              <span>Cash Out</span><b id="todayOut">Rs. 0</b
               ><small id="todayOutSplit" class="hidden"></small>
             </div>
           </div>
@@ -965,14 +1047,37 @@ nav button.active{color:#087b50!important}
             <h2 id="formTitle">Cash Received</h2>
             <button class="btn light small" onclick="go('dashboard')">Back</button>
           </div>
-          <label>Date<input type="date" id="entryDate" /></label>
+          <label id="dateFieldLabel">Date<input type="text" id="entryDateDisplay" placeholder="Select date" readonly onclick="openEntryPicker('date')" /></label>
+          <input type="date" id="entryDatePicker" class="picker-source" />
+          <label id="timeFieldLabel">Time<input type="text" id="entryTimeDisplay" placeholder="Select time" readonly onclick="openEntryPicker('time')" /></label>
+          <input type="time" id="entryTimePicker" class="picker-source" />
+          <input type="hidden" id="entryDate" />
+          <input type="hidden" id="entryTime" />
           <label id="partyLabel"
             >Customer name<input id="party" placeholder="Enter customer name"
           /></label>
+          <div id="previousBalanceOption" class="hidden" style="grid-column:1/-1;border:1px solid #dce9e0;border-radius:10px;padding:9px 10px;margin:3px 0">
+            <label style="display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:600">
+              <input type="checkbox" id="includePreviousBalance" onchange="togglePreviousBalance()" style="width:18px;height:18px;min-height:18px;margin:0" />
+              Include Previous Balance on receipt
+            </label>
+            <div id="previousBalanceFields" class="hidden" style="margin-top:8px">
+              <label style="margin:0">Previous Balance (Rs.)
+                <input type="number" id="previousBalanceInput" min="0" step="any" inputmode="decimal" placeholder="Enter previous balance" oninput="updatePreviousBalancePreview()" />
+              </label>
+              <div id="remainingBalancePreview" class="muted" style="font-size:12px;margin-top:6px">Remaining Balance: Rs. 0</div>
+            </div>
+          </div>
           <label id="purposeLabel" class="hidden"
             >Paid to / Purpose<input id="purpose" placeholder="Type name or purpose"
           /></label>
           <input type="hidden" id="method" value="cash" />
+          <div id="otherPaymentsWrap" class="hidden" style="grid-column:1/-1;border:1px solid #dce9e0;border-radius:10px;padding:10px;margin:4px 0">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:13px">Other Payment Methods</b><button type="button" class="btn light small" onclick="addOtherPayment()">＋ Add payment</button></div>
+            <div id="otherPaymentRows"></div>
+            <div class="muted" style="font-size:11px;margin-top:6px">Only physical cash changes note denominations; other payment methods change the overall drawer balance only.</div>
+          </div>
+          <button type="button" id="addOtherPaymentBtn" class="btn light small" style="width:100%;margin-top:8px" onclick="showOtherPayments()">＋ Add other payment method</button>
           <label
             >Note / Description<textarea
               id="description"
@@ -1067,9 +1172,9 @@ nav button.active{color:#087b50!important}
             >Filter by date<input type="date" id="historyDate" onchange="renderHistory()"
           /></label>
           <label
-            >Search customer / purpose / note<input
+            >Search customer / purpose / note / amount / method<input
               id="historySearch"
-              placeholder="Search..."
+              placeholder="e.g. Khalid, 50000, cheque"
               oninput="renderHistory()"
           /></label>
           <div class="row" style="margin-top: 12px">
@@ -1344,6 +1449,7 @@ nav button.active{color:#087b50!important}
         );
       };
       const money = (n) => "Rs. " + Number(n || 0).toLocaleString("en-PK");
+      const formatTime12 = (v) => { if(!v) return "-"; const m=String(v).match(/^(\d{1,2}):(\d{2})$/); if(!m) return v; let h=Number(m[1]); const ap=h>=12?"PM":"AM"; h=h%12||12; return `${String(h).padStart(2,"0")}:${m[2]} ${ap}`; };
       const blank = () => ({
         opening: { amount: 0, notes: { 5000: 0, 1000: 0, 500: 0 } },
         entries: [],
@@ -1470,12 +1576,20 @@ nav button.active{color:#087b50!important}
       function totalNotes(obj) {
         return DENOMS.reduce((s, d) => s + d * (Number(obj && obj[d]) || 0), 0);
       }
-      const isCash = (e) => !e.method || e.method === "cash";
+      const isCash = (e) => !e.method || e.method === "cash" || (Array.isArray(e.otherPayments) && (Number(e.cashAmount) || 0) > 0);
+      function cashEntryAmount(e) {
+        if (Array.isArray(e.otherPayments)) return Number(e.cashAmount) || 0;
+        return isCash(e) ? (!e.noNotes ? totalNotes(e.notes) : Number(e.amount) || 0) : 0;
+      }
       function sumEntry(e) {
+        if (Array.isArray(e.otherPayments)) return cashEntryAmount(e) + e.otherPayments.reduce((s,p) => s + (Number(p.amount) || 0), 0);
         return isCash(e) && !e.noNotes ? totalNotes(e.notes) : Number(e.amount) || 0;
       }
       function sumMethod(list, m) {
-        return list.filter((e) => e.method === m).reduce((s, e) => s + sumEntry(e), 0);
+        return list.reduce((s,e) => {
+          if (Array.isArray(e.otherPayments)) return s + e.otherPayments.filter(p => p.method === m).reduce((a,p) => a + (Number(p.amount) || 0), 0);
+          return s + (e.method === m ? sumEntry(e) : 0);
+        }, 0);
       }
       function chequeSum(list, type) {
         return sumMethod(
@@ -1498,10 +1612,19 @@ nav button.active{color:#087b50!important}
         document.getElementById("amountLabel").classList.toggle("hidden", byNotes());
         calcEntry();
       }
+      // Overall drawer balance includes cash and all non-cash payment methods.
       function balanceAt(date = null) {
         let amount = Number(data.opening.amount) || 0;
-        data.entries.filter(isCash).forEach((e) => {
+        data.entries.forEach((e) => {
           if (!date || e.date <= date) amount += (e.type === "in" ? 1 : -1) * sumEntry(e);
+        });
+        return amount;
+      }
+      // Physical cash is tracked separately for note availability and cash-out checks.
+      function cashBalanceAt(date = null) {
+        let amount = Number(data.opening.amount) || 0;
+        data.entries.filter(isCash).forEach((e) => {
+          if (!date || e.date <= date) amount += (e.type === "in" ? 1 : -1) * cashEntryAmount(e);
         });
         return amount;
       }
@@ -1527,9 +1650,8 @@ nav button.active{color:#087b50!important}
         return data.entries.filter((e) => e.date === date);
       }
       function sumType(list, type) {
-        return list
-          .filter((e) => e.type === type && isCash(e))
-          .reduce((s, e) => s + sumEntry(e), 0);
+        return list.filter(e => e.type === type)
+          .reduce((s,e) => s + sumEntry(e), 0);
       }
       const dayOnly = () => data.scope !== "all";
       function dayNotes(date) {
@@ -1571,7 +1693,7 @@ nav button.active{color:#087b50!important}
           const b = notesAt(date);
           const loose = (n) => {
               data.entries = n;
-              const v = balanceAt(date) - totalNotes(notesAt(date));
+              const v = cashBalanceAt(date) - totalNotes(notesAt(date));
               data.entries = keep;
               return v;
             },
@@ -1759,7 +1881,15 @@ nav button.active{color:#087b50!important}
         document.getElementById("purpose").value = "";
         document.getElementById("method").value = "cash";
         document.getElementById("payAmount").value = "";
+        document.getElementById("otherPaymentRows").innerHTML = "";
+        document.getElementById("otherPaymentsWrap").classList.add("hidden");
+        document.getElementById("addOtherPaymentBtn").classList.remove("hidden");
+        document.getElementById("addOtherPaymentBtn").textContent = type === "in" ? "＋ Add other payment method" : "＋ Add non-cash outflow";
         document.getElementById("plain").checked = false;
+        document.getElementById("includePreviousBalance").checked = false;
+        document.getElementById("previousBalanceInput").value = "";
+        document.getElementById("previousBalanceOption").classList.toggle("hidden", type !== "in");
+        document.getElementById("previousBalanceFields").classList.add("hidden");
         document.getElementById("partyLabel").classList.toggle("hidden", type === "out");
         document.getElementById("purposeLabel").classList.toggle("hidden", type === "in");
         buildDenomInputs();
@@ -1778,11 +1908,22 @@ nav button.active{color:#087b50!important}
         $("description").value = e.description || "";
         if (e.type === "in") $("party").value = e.party;
         else $("purpose").value = e.party;
-        $("method").value = isCash(e) ? "cash" : "cheque";
-        $("payAmount").value = isCash(e) && !e.noNotes ? "" : e.amount;
+        $("method").value = Array.isArray(e.otherPayments) ? "cash" : (isCash(e) ? "cash" : "cheque");
+        $("payAmount").value = isCash(e) && !e.noNotes ? "" : (Array.isArray(e.otherPayments) ? (Number(e.cashAmount) || 0) : e.amount);
         $("plain").checked = !!e.noNotes;
+        if (Array.isArray(e.otherPayments) && e.otherPayments.length) {
+          showOtherPayments();
+          document.getElementById("otherPaymentRows").innerHTML = "";
+          e.otherPayments.forEach(p => addOtherPayment(p.method, p.amount));
+        }
+        if (e.type === "in" && e.includePreviousBalance && Number.isFinite(Number(e.previousBalance))) {
+          $("includePreviousBalance").checked = true;
+          $("previousBalanceInput").value = e.previousBalance;
+          $("previousBalanceFields").classList.remove("hidden");
+        }
         DENOMS.forEach((d) => ($("q" + d).value = e.notes[d] || ""));
         toggleMethod();
+        updatePreviousBalancePreview();
       }
       function buildDenomInputs() {
         document.getElementById("denomInputs").innerHTML =
@@ -1803,89 +1944,97 @@ nav button.active{color:#087b50!important}
           if (el) el.value = a.toLocaleString("en-PK");
         });
         const m = document.getElementById("method").value;
-        document.getElementById("entryTotal").textContent = money(
-          byNotes() ? t : Number(document.getElementById("payAmount").value) || 0,
-        );
+        const cashAmount = byNotes() ? t : (Number(document.getElementById("payAmount").value) || 0);
+        const otherTotal = [...document.querySelectorAll("#otherPaymentRows .other-payment-amount")].reduce((sum,el) => sum + (Number(el.value) || 0), 0);
+        document.getElementById("entryTotal").textContent = money(cashAmount + otherTotal);
+        if (document.getElementById("includePreviousBalance")) updatePreviousBalancePreview();
+      }
+      function showOtherPayments() {
+        document.getElementById("otherPaymentsWrap").classList.remove("hidden");
+        document.getElementById("addOtherPaymentBtn").classList.add("hidden");
+        if (!document.querySelector("#otherPaymentRows .other-payment-row")) addOtherPayment();
+      }
+      function addOtherPayment(method = "cheque", amount = "") {
+        const row = document.createElement("div");
+        row.className = "other-payment-row";
+        row.style.cssText = "display:grid;grid-template-columns:1fr 1fr auto;gap:7px;align-items:end;margin-top:9px";
+        row.innerHTML = `<label style="margin:0">Method<select class="other-payment-method" onchange="calcEntry()"><option value="cheque">Cheque</option><option value="bank transfer">Bank Transfer</option><option value="online">Online</option><option value="other">Other</option></select></label><label style="margin:0">Amount (Rs.)<input class="other-payment-amount" type="number" min="1" step="any" inputmode="decimal" placeholder="Amount" oninput="calcEntry()"></label><button type="button" class="btn light small" style="margin-bottom:2px;padding:9px" aria-label="Remove payment" onclick="this.parentElement.remove();calcEntry();if(!document.querySelector('#otherPaymentRows .other-payment-row'))hideOtherPayments()">×</button>`;
+        document.getElementById("otherPaymentRows").appendChild(row);
+        row.querySelector(".other-payment-method").value = method;
+        row.querySelector(".other-payment-amount").value = amount;
+        calcEntry();
+      }
+      function hideOtherPayments() {
+        document.getElementById("otherPaymentsWrap").classList.add("hidden");
+        document.getElementById("addOtherPaymentBtn").classList.remove("hidden");
+        document.getElementById("otherPaymentRows").innerHTML = "";
+        calcEntry();
+      }
+      function getOtherPayments() {
+        return [...document.querySelectorAll("#otherPaymentRows .other-payment-row")].map(row => ({
+          method: row.querySelector(".other-payment-method").value,
+          amount: Number(row.querySelector(".other-payment-amount").value) || 0
+        }));
+      }
+      function togglePreviousBalance() {
+        const enabled = document.getElementById("includePreviousBalance").checked;
+        document.getElementById("previousBalanceFields").classList.toggle("hidden", !enabled);
+        updatePreviousBalancePreview();
+      }
+      function updatePreviousBalancePreview() {
+        const enabled = document.getElementById("includePreviousBalance").checked;
+        const previous = Number(document.getElementById("previousBalanceInput").value) || 0;
+        const received = Number((document.getElementById("entryTotal").textContent || "").replace(/[^0-9.-]/g, "")) || 0;
+        const preview = document.getElementById("remainingBalancePreview");
+        if (preview) preview.textContent = "Remaining Balance: " + money(previous - received);
       }
       function saveEntry() {
-        let date = document.getElementById("entryDate").value;
-        if (!date) {
-          msg("Please select a date.");
-          return;
-        }
-        const method = document.getElementById("method").value,
-          cash = method === "cash";
+        const date = document.getElementById("entryDate").value;
+        if (!date) { msg("Please select a date."); return; }
         const counted = byNotes();
-        let notes = {};
-        if (counted)
-          DENOMS.forEach(
-            (d) => (notes[d] = Math.max(0, parseInt(document.getElementById("q" + d).value) || 0)),
-          );
-        let amount = counted
-          ? totalNotes(notes)
-          : Number(document.getElementById("payAmount").value) || 0;
-        if (amount <= 0) {
-          msg(counted ? "Enter at least one note quantity." : "Enter the amount.");
-          return;
-        }
-        let party =
-          formType === "in"
-            ? document.getElementById("party").value.trim()
-            : document.getElementById("purpose").value.trim();
-        if (!party) {
-          msg("Please enter the customer or purpose.");
-          return;
-        }
-        const old = data.entries.find((x) => x.id === editingId);
-        const bal = (d) =>
-          (cash ? balanceAt(d) : chequeAt(d)) -
-          (old && isCash(old) === cash && (!d || old.date <= d)
-            ? (old.type === "in" ? 1 : -1) * sumEntry(old)
-            : 0);
-        const current = Math.max(0, Math.min(bal(null), bal(date)));
+        const notes = {};
+        if (counted) DENOMS.forEach(d => notes[d] = Math.max(0, parseInt(document.getElementById("q" + d).value) || 0));
+        const cashAmount = counted ? totalNotes(notes) : (Number(document.getElementById("payAmount").value) || 0);
+        const otherPayments = getOtherPayments();
+        if (otherPayments.some(p => p.amount <= 0)) { msg("Enter an amount for every additional payment, or remove the empty row."); return; }
+        const otherTotal = otherPayments.reduce((sum,p) => sum + p.amount, 0);
+        const totalAmount = cashAmount + otherTotal;
+        if (totalAmount <= 0) { msg("Enter a cash amount or add another payment method."); return; }
+        const party = (formType === "in" ? document.getElementById("party").value : document.getElementById("purpose").value).trim();
+        if (!party) { msg("Please enter the customer or purpose."); return; }
+        const old = data.entries.find(x => x.id === editingId);
+        const includePreviousBalance = formType === "in" && document.getElementById("includePreviousBalance").checked;
+        const previousBalance = includePreviousBalance ? Number(document.getElementById("previousBalanceInput").value) : undefined;
+        if (includePreviousBalance && (!Number.isFinite(previousBalance) || previousBalance < 0 || document.getElementById("previousBalanceInput").value.trim() === "")) { msg("Please enter a valid previous balance."); return; }
+        const method = document.getElementById("method").value;
+        const cash = method === "cash";
+        const cashAvailableFn = cashBalanceAt;
+        const currentCashAvailable = Math.max(0, Math.min(cashAvailableFn(), cashAvailableFn(date)) - (old && isCash(old) && (!date || old.date <= date) ? (old.type === "in" ? 1 : -1) * cashEntryAmount(old) : 0));
+        const nonCashAvailableFn = d => balanceAt(d) - cashBalanceAt(d);
+        const currentNonCashAvailable = Math.max(0, Math.min(nonCashAvailableFn(), nonCashAvailableFn(date)) - (old && Array.isArray(old.otherPayments) && (!date || old.date <= date) ? (old.type === "in" ? 1 : -1) * old.otherPayments.reduce((a,p) => a + (Number(p.amount) || 0), 0) : 0));
         const save = () => {
-          const before = data.entries,
-            entry = {
-              id: old ? old.id : Date.now(),
-              type: formType,
-              date,
-              time: document.getElementById("entryTime").value,
-              party,
-              method,
-              amount: counted ? undefined : amount,
-              noNotes: cash && !counted ? true : undefined,
-              description: document.getElementById("description").value.trim(),
-              notes,
-              created: old ? old.created : new Date().toISOString(),
-            };
-          const next = old ? before.map((x) => (x.id === old.id ? entry : x)) : [...before, entry],
-            short = shortNote(next);
-          if (short) {
-            msg(
-              short.loose
-                ? `Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.`
-                : formType === "out" && !old
-                  ? `Not enough ${short.d} notes in the drawer. Available: ${short.have}`
-                  : `This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`,
-            );
-            return;
-          }
+          const before = data.entries;
+          const entry = {
+            id: old ? old.id : Date.now(), type: formType, date,
+            time: document.getElementById("entryTime").value, party,
+            method: otherPayments.length ? "mixed" : (old && old.method && old.method !== "cash" && !Array.isArray(old.otherPayments) ? old.method : "cash"),
+            amount: cashAmount, cashAmount,
+            noNotes: (!counted || cashAmount === 0) ? true : undefined, notes,
+            otherPayments: otherPayments.length ? otherPayments : undefined,
+            description: document.getElementById("description").value.trim(),
+            includePreviousBalance: includePreviousBalance || undefined,
+            previousBalance: includePreviousBalance ? previousBalance : undefined,
+            created: old ? old.created : new Date().toISOString()
+          };
+          const next = old ? before.map(x => x.id === old.id ? entry : x) : [...before, entry];
+          const short = shortNote(next);
+          if (short) { msg(short.loose ? `Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.` : formType === "out" && !old ? `Not enough ${short.d} notes. Available: ${short.have}` : `This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`); return; }
           data.entries = next;
-          if (!persist()) {
-            data.entries = before;
-            return;
-          }
-          editingId = null;
-          go("dashboard");
+          if (!persist()) { data.entries = before; return; }
+          editingId = null; go("dashboard");
         };
-        if (formType === "out" && amount > current) {
-          msg(
-            (cash
-              ? "Not enough cash in the drawer. Available cash: "
-              : "Not enough cheque amount. Available cheques: ") + money(current),
-          );
-          return;
-        }
+        if (formType === "out" && cashAmount > currentCashAvailable) { msg("Not enough physical cash in the drawer. Available cash: " + money(currentCashAvailable)); return; }
+        if (formType === "out" && otherTotal > currentNonCashAvailable) { msg("Not enough non-cash balance available. Available balance: " + money(currentNonCashAvailable)); return; }
         save();
       }
       function renderDashboard() {
@@ -1903,8 +2052,7 @@ nav button.active{color:#087b50!important}
           noteCash = totalNotes(day),
           noteCount = DENOMS.reduce((s, d) => s + (Number(cur[d]) || 0), 0);
         document.getElementById("currentBalance").textContent = money(cashBal);
-        document.getElementById("currentSplit").textContent =
-          "Notes cash: " + money(totalNotes(cur));
+        document.getElementById("currentSplit").textContent = "";
         document.getElementById("currentNotes").textContent =
           noteCount.toLocaleString() + " notes in drawer";
         ["in", "out"].forEach((k) => {
@@ -1932,7 +2080,11 @@ nav button.active{color:#087b50!important}
           : '<div class="empty">No transactions saved yet.</div>';
       }
       function entryHTML(e) {
-        return `<div class="entry"><div class="row"><b>${e.type === "in" ? "＋ Received" : "− Paid"} · ${money(sumEntry(e))}</b><span class="tag ${e.type === "in" ? "in" : "outtag"}">${isCash(e) ? (e.type === "in" ? "CASH IN" : "CASH OUT") : e.method.toUpperCase()}</span></div><p>No. ${rcp(e.id)} · ${escapeHtml(dmy(e.date))} ${escapeHtml(e.time || "")} · ${escapeHtml(e.party)}</p>${e.noNotes ? "<p>Amount only</p>" : isCash(e) ? `<p>${DENOMS.map((d) => `${d} × ${e.notes[d] || 0}`).join("　")}</p>` : ""}${e.description ? `<p>${escapeHtml(e.description)}</p>` : ""}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`;
+        const mixed = Array.isArray(e.otherPayments) && e.otherPayments.length;
+        const label = mixed ? "MIXED PAYMENT" : (isCash(e) ? (e.type === "in" ? "CASH IN" : "CASH OUT") : e.method.toUpperCase());
+        const notesLine = e.noNotes ? "<p>Amount only</p>" : (isCash(e) ? `<p>${DENOMS.filter(d => (Number(e.notes?.[d]) || 0) > 0).map(d => `${d} × ${e.notes[d]}`).join("　")}</p>` : "");
+        const otherLine = mixed ? `<p>${e.otherPayments.map(p => `${escapeHtml(p.method)}: ${money(p.amount)}`).join(" · ")}</p>` : "";
+        return `<div class="entry"><div class="row"><b>${e.type === "in" ? "＋ Received" : "− Paid"} · ${money(sumEntry(e))}</b><span class="tag ${e.type === "in" ? "in" : "outtag"}">${label}</span></div><p>No. ${rcp(e.id)} · ${escapeHtml(dmy(e.date))} ${escapeHtml(formatTime12(e.time))} · ${escapeHtml(e.party)}</p>${notesLine}${otherLine}${e.description ? `<p>${escapeHtml(e.description)}</p>` : ""}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`;
       }
       function renderHistory() {
         let date = document.getElementById("historyDate").value,
@@ -1943,7 +2095,7 @@ nav button.active{color:#087b50!important}
               (e) =>
                 (!date || e.date === date) &&
                 (!query ||
-                  [e.party, e.description, e.date].join(" ").toLowerCase().includes(query)),
+                  [e.party, e.description, e.date, e.method, sumEntry(e), money(sumEntry(e)), ...(Array.isArray(e.otherPayments) ? e.otherPayments.map(p => `${p.method} ${p.amount} ${money(p.amount)}`) : [])].join(" ").toLowerCase().includes(query)),
             )
             .map((e) => ({ kind: "entry", date: e.date, id: e.id, item: e })),
           ...(data.changes || [])
@@ -1972,7 +2124,7 @@ nav button.active{color:#087b50!important}
         let e = data.entries.find((x) => x.id === id);
         if (e)
           msg(
-            `${isCash(e) ? (e.type === "in" ? "CASH RECEIVED" : "CASH OUT") : e.method.toUpperCase() + " RECEIVED"}\nDate: ${e.date}\n${e.type === "in" ? "Customer" : "Paid to"}: ${e.party}\n${e.noNotes ? "Amount only" : isCash(e) ? DENOMS.map((d) => `${d}: ${e.notes[d] || 0} notes = ${money(d * (e.notes[d] || 0))}`).join("\n") : ""}\nTOTAL: ${money(sumEntry(e))}\nNote: ${e.description || "-"}`,
+            `${Array.isArray(e.otherPayments) && e.otherPayments.length ? "MIXED PAYMENT RECEIVED" : (isCash(e) ? (e.type === "in" ? "CASH RECEIVED" : "CASH OUT") : e.method.toUpperCase() + " RECEIVED")}\nDate: ${e.date}\nTime: ${formatTime12(e.time)}\n${e.type === "in" ? "Customer" : "Paid to"}: ${e.party}\n${e.noNotes ? "Amount only" : isCash(e) ? DENOMS.map((d) => `${d}: ${e.notes[d] || 0} notes = ${money(d * (e.notes[d] || 0))}`).join("\n") : ""}\n${Array.isArray(e.otherPayments) ? e.otherPayments.map(p => p.method + ": " + money(p.amount)).join("\n") : ""}\nTOTAL: ${money(sumEntry(e))}\nNote: ${e.description || "-"}`,
           );
       }
       function deleteEntry(id) {
@@ -2000,7 +2152,7 @@ nav button.active{color:#087b50!important}
           n = viewNotes(date),
           openCheque = chequeAt(previousDate(date));
         document.getElementById("reportContent").innerHTML =
-          `<div class="stats"><div class="stat"><span>Previous Remaining</span><b>${money(opening)}</b></div><div class="stat"><span>Remaining Balance</span><b>${money(closing)}</b></div><div class="stat"><span>Cash Received</span><b>${money(sumType(list, "in"))}</b></div><div class="stat"><span>Cash Out</span><b>${money(sumType(list, "out"))}</b></div></div><h2 style="margin-top:20px">Closing Note Details</h2><table><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr>${DENOMS.map((d) => `<tr><td>${d}</td><td>${n[d] || 0}</td><td>${money(d * (n[d] || 0))}</td></tr>`).join("")}<tr><th>Total</th><th>${DENOMS.reduce((s, d) => s + (n[d] || 0), 0)}</th><th>${money(totalNotes(n))}</th></tr></table><h2 style="margin-top:20px">Transactions</h2>${
+          `<div class="stats"><div class="stat"><span>Previous Remaining</span><b>${money(opening)}</b></div><div class="stat"><span>Remaining Balance</span><b>${money(closing)}</b></div><div class="stat"><span>Total Received</span><b>${money(sumType(list, "in"))}</b></div><div class="stat"><span>Total Paid Out</span><b>${money(sumType(list, "out"))}</b></div></div><h2 style="margin-top:20px">Closing Note Details</h2><table><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr>${DENOMS.map((d) => `<tr><td>${d}</td><td>${n[d] || 0}</td><td>${money(d * (n[d] || 0))}</td></tr>`).join("")}<tr><th>Total</th><th>${DENOMS.reduce((s, d) => s + (n[d] || 0), 0)}</th><th>${money(totalNotes(n))}</th></tr></table><h2 style="margin-top:20px">Transactions</h2>${
             [...list, ...(data.changes || []).filter((c) => c.date === date)].length
               ? [
                   ...list.map((e) => ({ kind: "entry", date: e.date, id: e.id, item: e })),
@@ -2120,7 +2272,7 @@ nav button.active{color:#087b50!important}
         else msg("Google Drive linked. Your records will be copied there when you save.");
       }
       function onBackup(phone, drive) {
-        const t = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        const t = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
         document.getElementById("backupStatus").textContent =
           "Last backup " +
           t +
@@ -2198,303 +2350,157 @@ nav button.active{color:#087b50!important}
       }
       let lastReceiptFile = "receipt.png";
       function drawReceipt(opts) {
-        const c = document.getElementById("receiptCanvas"),
-          ctx = c.getContext("2d"),
-          W = 540;
+        const c = document.getElementById("receiptCanvas");
+        const ctx = c.getContext("2d");
+        const W = 540, pad = 30, ix = pad, iw = W - pad * 2;
         const biz = data.business || {};
+        const rows = opts.rows || [];
+        const isOut = opts.badge === "CASH OUT";
+        const accent = isOut ? "#b45309" : "#176b45";
+        const bizName = biz.name || "Cash Drawer Manager";
+        const receiptNo = rcp(opts.id || Date.now());
         const wrap = (txt, maxChars) => {
           if (!txt) return [];
-          const words = String(txt).trim().split(/\s+/),
-            lines = [];
-          let cur = "";
-          for (const w of words) {
-            const next = cur ? cur + " " + w : w;
-            if (next.length <= maxChars) {
-              cur = next;
-            } else {
-              if (cur) lines.push(cur);
-              cur = w.length > maxChars ? w.slice(0, maxChars) : w;
-            }
+          const words = String(txt).trim().split(/\s+/), lines = [];
+          let line = "";
+          for (const word of words) {
+            const next = line ? line + " " + word : word;
+            if (next.length > maxChars && line) { lines.push(line); line = word; }
+            else line = next;
           }
-          if (cur) lines.push(cur);
+          if (line) lines.push(line);
           return lines;
         };
-        const rows = opts.rows || [];
-        const descLines = wrap(opts.description || "", 38);
-        const addrLines = wrap(biz.info || "", 36);
-        const bizName = biz.name || "Cash Drawer Manager";
-        const isOut = opts.badge === "CASH OUT";
-        const accent = isOut ? "#c2410c" : "#0f766e";
-        const receiptNo = rcp(opts.id || Date.now());
-
-        const pad = 24;
-        const ix = pad,
-          iw = W - pad * 2;
-        const headerH = 138 + (addrLines.length ? addrLines.length * 20 + 8 : 0);
-        const metaH = 172;
-        const tableH = rows.length ? 56 + rows.length * 48 + 20 : 74;
-        const descH = descLines.length ? 62 + descLines.length * 26 : 0;
-        const totalBoxH = 112;
-        const signatureH = 104;
-        const H = pad * 2 + headerH + metaH + tableH + descH + totalBoxH + signatureH;
-
-        c.width = W;
-        c.height = H;
-
-        // Soft warm-ivory outer canvas
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, "#f4f1ea");
-        bgGrad.addColorStop(1, "#e9efe9");
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        // Main tall voucher card
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.roundRect(ix, pad, iw, H - pad * 2, 20);
-        ctx.fill();
-        ctx.strokeStyle = "#d6dfd9";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Rich emerald-to-teal header with champagne gold trim
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(ix, pad, iw, headerH, [20, 20, 0, 0]);
-        ctx.clip();
-        const hGrad = ctx.createLinearGradient(ix, pad, ix + iw, pad + headerH);
-        if (isOut) {
-          hGrad.addColorStop(0, "#7c2d12");
-          hGrad.addColorStop(0.55, "#9a3412");
-          hGrad.addColorStop(1, "#b45309");
-        } else {
-          hGrad.addColorStop(0, "#064e3b");
-          hGrad.addColorStop(0.55, "#0f766e");
-          hGrad.addColorStop(1, "#115e59");
-        }
-        ctx.fillStyle = hGrad;
-        ctx.fillRect(ix, pad, iw, headerH);
-        ctx.fillStyle = "#eab308";
-        ctx.fillRect(ix, pad + headerH - 6, iw, 6);
-        ctx.restore();
-
-        // Badge pill centered at top of header
-        ctx.font = "700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        const badgeTxt = "  " + String(opts.badge || "RECEIPT").toUpperCase() + "  ";
-        const bw = Math.max(128, ctx.measureText(badgeTxt).width + 26);
-        const bx = ix + (iw - bw) / 2,
-          by = pad + 18;
-        ctx.fillStyle = "rgba(255,255,255,0.18)";
-        ctx.beginPath();
-        ctx.roundRect(bx, by, bw, 28, 14);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(253,224,71,0.85)";
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-        ctx.fillStyle = "#fef9c3";
+        const addr = [biz.info || "", biz.phone ? "Contact: " + biz.phone : ""].filter(Boolean);
+        const desc = wrap(opts.description || "", 48);
+        const headerH = 150 + Math.max(0, addr.length - 1) * 19;
+        const metaH = 190;
+        const payments = opts.payments || [];
+        const paymentBreakdownH = payments.length ? 48 + payments.length * 36 : 0;
+        const tableH = rows.length ? 52 + rows.length * 44 : 66;
+        const descH = desc.length ? 48 + desc.length * 23 : 0;
+        const balanceH = 0;
+        const H = pad * 2 + headerH + 22 + metaH + 20 + paymentBreakdownH + tableH + descH + balanceH + 132;
+        c.width = W; c.height = H;
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+        // Simple header: one business name, one document title.
+        ctx.fillStyle = accent; ctx.fillRect(ix, pad, iw, 5);
+        let y = pad + 42;
         ctx.textAlign = "center";
-        ctx.fillText(badgeTxt, ix + iw / 2, by + 18);
-
-        // Business Name (1st), Address/Tagline (2nd), Contact (3rd line)
-        const nameLines = wrap(bizName, 26);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 28px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        let hy = pad + 78;
-        nameLines.slice(0, 2).forEach((ln, idx) => {
-          ctx.fillText(ln, ix + iw / 2, hy + idx * 32);
-        });
-        hy += Math.min(nameLines.length, 2) * 32 - 4;
-        addrLines.forEach((ln, idx) => {
-          ctx.fillStyle = "#fde68a";
-          ctx.font = "400 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText(ln, ix + iw / 2, hy + idx * 20);
-        });
-        if (addrLines.length) hy += addrLines.length * 20 + 2;
-        const rcptContacts = [];
-        if (biz.phone) rcptContacts.push("Tel: " + biz.phone);
-        const asstLine = formatAssistantContact(biz);
-        if (asstLine) rcptContacts.push(asstLine);
-        if (rcptContacts.length) {
-          ctx.fillStyle = "#d1fae5";
-          ctx.font = "600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText(
-            wrap(rcptContacts.join("  ·  "), 48)[0] || rcptContacts.join("  ·  "),
-            ix + iw / 2,
-            hy,
-          );
-          hy += 22;
-        }
-        ctx.textAlign = "left";
-
-        // Stacked vertical metadata block (better for narrow tall slip)
-        let y = pad + headerH + 18;
-        const mx = ix + 22,
-          mw = iw - 44;
-        ctx.fillStyle = "#f8faf9";
-        ctx.beginPath();
-        ctx.roundRect(mx, y, mw, 152, 14);
-        ctx.fill();
-        ctx.strokeStyle = "#e2eae5";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        const metaRows = [
-          ["RECEIPT NO.", receiptNo],
-          ["DATE", dmy(opts.date) + (opts.time ? "  " + opts.time : "") || "-"],
-          [String(opts.partyLabel || "PARTY").toUpperCase(), opts.party || "-"],
-        ];
-        metaRows.forEach(([k, v], idx) => {
-          const rowY = y + 20 + idx * 46;
-          ctx.fillStyle = "#64748b";
-          ctx.font = "700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText(k, mx + 18, rowY);
-          ctx.textAlign = "right";
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "700 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          const vShort = wrap(String(v), 24)[0] || "-";
-          ctx.fillText(vShort, mx + mw - 18, rowY + 1);
-          ctx.textAlign = "left";
-          if (idx < metaRows.length - 1) {
-            ctx.strokeStyle = "#e6ece8";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(mx + 16, rowY + 16);
-            ctx.lineTo(mx + mw - 16, rowY + 16);
-            ctx.stroke();
-          }
-        });
-
-        // Denomination breakdown
-        y += 174;
-        if (rows.length) {
-          ctx.fillStyle = isOut ? "#fff7ed" : "#f0fdfa";
-          ctx.beginPath();
-          ctx.roundRect(mx, y, mw, 42, [10, 10, 0, 0]);
-          ctx.fill();
-          ctx.fillStyle = accent;
-          ctx.font = "700 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText("NOTE / ITEM", mx + 16, y + 26);
-          ctx.textAlign = "center";
-          ctx.fillText("QTY", mx + mw * 0.58, y + 26);
-          ctx.textAlign = "right";
-          ctx.fillText("AMOUNT", mx + mw - 16, y + 26);
-          ctx.textAlign = "left";
-          y += 42;
-
-          rows.forEach((r, idx) => {
-            const ry = y + idx * 48;
-            if (idx % 2 === 1) {
-              ctx.fillStyle = "#f9fbfa";
-              ctx.fillRect(mx, ry, mw, 48);
-            }
-            ctx.fillStyle = "#1e293b";
-            ctx.font = "600 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-            ctx.fillText(String(r[0]), mx + 16, ry + 30);
-            ctx.textAlign = "center";
-            ctx.fillStyle = "#475569";
-            ctx.fillText(String(r[1]), mx + mw * 0.58, ry + 30);
-            ctx.textAlign = "right";
-            ctx.fillStyle = "#0f172a";
-            ctx.font = "700 17px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-            ctx.fillText(String(r[2]), mx + mw - 16, ry + 30);
-            ctx.textAlign = "left";
-            ctx.strokeStyle = "#e8eeeb";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(mx, ry + 48);
-            ctx.lineTo(mx + mw, ry + 48);
-            ctx.stroke();
-          });
-          y += rows.length * 48 + 18;
-        } else {
-          ctx.fillStyle = "#64748b";
-          ctx.font = "italic 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText(opts.emptyText || "Amount only (no note details)", mx + 16, y + 30);
-          y += 68;
-        }
-
-        // Remarks / Description
-        if (descLines.length) {
-          const boxH = 42 + descLines.length * 26;
-          ctx.fillStyle = "#fffdf7";
-          ctx.beginPath();
-          ctx.roundRect(mx, y, mw, boxH, 12);
-          ctx.fill();
-          ctx.strokeStyle = "#eadcb3";
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.fillStyle = "#92400e";
-          ctx.font = "700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          ctx.fillText("REMARKS", mx + 16, y + 24);
-          ctx.fillStyle = "#334155";
-          ctx.font = "500 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-          descLines.forEach((ln, idx) => ctx.fillText(ln, mx + 16, y + 50 + idx * 26));
-          y += boxH + 18;
-        }
-
-        // Perforated divider above total
-        ctx.save();
-        ctx.setLineDash([7, 7]);
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(ix + 14, y);
-        ctx.lineTo(ix + iw - 14, y);
-        ctx.stroke();
-        ctx.restore();
-        y += 16;
-
-        // Total card
-        const tGrad = ctx.createLinearGradient(mx, y, mx + mw, y + 92);
-        if (isOut) {
-          tGrad.addColorStop(0, "#fff7ed");
-          tGrad.addColorStop(1, "#ffedd5");
-        } else {
-          tGrad.addColorStop(0, "#ecfdf5");
-          tGrad.addColorStop(1, "#ccfbf1");
-        }
-        ctx.fillStyle = tGrad;
-        ctx.beginPath();
-        ctx.roundRect(mx, y, mw, 92, 14);
-        ctx.fill();
-        ctx.strokeStyle = isOut ? "#fb923c" : "#14b8a6";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.fillStyle = "#334155";
-        ctx.font = "700 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        ctx.fillText("TOTAL AMOUNT", mx + 18, y + 28);
+        ctx.fillStyle = "#172b22";
+        ctx.font = "700 25px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+        wrap(bizName, 30).slice(0,2).forEach((line, i) => ctx.fillText(line, W/2, y + i*30));
+        y += Math.min(2, wrap(bizName,30).length) * 30 + 9;
         ctx.fillStyle = "#64748b";
-        ctx.font = "500 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        ctx.fillText("Official Cash Receipt", mx + 18, y + 52);
-        ctx.textAlign = "right";
+        ctx.font = "400 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+        addr.forEach(line => { wrap(line, 55).forEach(part => { ctx.fillText(part, W/2, y); y += 19; }); });
+        y += 12;
         ctx.fillStyle = accent;
-        ctx.font = "800 29px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        ctx.fillText(opts.total, mx + mw - 18, y + 76);
+        ctx.font = "700 19px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+        ctx.fillText(opts.receiptTitle || "PAYMENT RECEIPT", W/2, y);
+        y += 20;
+        ctx.strokeStyle = "#dce5df"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(ix,y); ctx.lineTo(ix+iw,y); ctx.stroke();
         ctx.textAlign = "left";
-
-        // Digital verification & footer
-        y += 114;
-        ctx.fillStyle = "#f4f8f6";
-        ctx.beginPath();
-        ctx.roundRect(mx, y, mw, 40, 10);
-        ctx.fill();
-        ctx.strokeStyle = "#d6e4dc";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = "#0f766e";
-        ctx.font = "700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        ctx.fillText("DIGITAL VOUCHER · NO SIGNATURE REQUIRED", mx + 14, y + 24);
-
-        ctx.textAlign = "center";
-        const footText = biz.phone ? bizName + "  ·  " + biz.phone : bizName;
-        ctx.fillStyle = "#475569";
-        ctx.font = "600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
-        ctx.fillText(wrap(footText, 44)[0] || footText, ix + iw / 2, y + 66);
-        ctx.textAlign = "left";
-
-        lastReceiptFile = "receipt-" + opts.date + ".png";
-        buildTextReceipt(opts, receiptNo, bizName);
+        y += 22;
+        // Compact receipt details panel.
+        const mx = ix, mw = iw;
+        const details = [
+          ["Receipt No.", receiptNo],
+          ["Date", dmy(opts.date) || "-"],
+          ["Time", formatTime12(opts.time)],
+          [opts.partyLabel || "Customer", opts.party || "-"],
+          ["Payment Method", opts.method || "-"]
+        ];
+        ctx.fillStyle = "#f7faf8";
+        ctx.beginPath(); ctx.roundRect(mx,y,mw,metaH,8); ctx.fill();
+        details.forEach(([label,value],i) => {
+          const ry = y + 28 + i*36;
+          ctx.fillStyle = "#64748b";
+          ctx.font = "500 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText(label, mx+16, ry);
+          ctx.textAlign = "right"; ctx.fillStyle = "#1f2937";
+          ctx.font = "600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText(wrap(String(value),25)[0] || "-", mx+mw-16, ry);
+          ctx.textAlign = "left";
+          if(i<details.length-1){ctx.strokeStyle="#e5ece7";ctx.beginPath();ctx.moveTo(mx+16,ry+13);ctx.lineTo(mx+mw-16,ry+13);ctx.stroke();}
+        });
+        y += metaH + 20;
+        if (payments.length) {
+          ctx.fillStyle="#edf5ef"; ctx.fillRect(mx,y,mw,36);
+          ctx.fillStyle="#365344"; ctx.font="700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText("PAYMENT BREAKDOWN",mx+14,y+23); y+=36;
+          payments.forEach((p,i)=>{
+            if(i%2===1){ctx.fillStyle="#fafcfb";ctx.fillRect(mx,y,mw,36);}
+            ctx.fillStyle="#26352d";ctx.font="500 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(String(p.method),mx+14,y+23);
+            ctx.textAlign="right";ctx.font="600 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(String(p.amount),mx+mw-14,y+23);ctx.textAlign="left";y+=36;
+          });
+          y+=12;
+        }
+        if(rows.length){
+          ctx.fillStyle="#edf5ef";ctx.fillRect(mx,y,mw,38);
+          ctx.fillStyle="#365344";ctx.font="700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText("DENOMINATION",mx+14,y+24);
+          ctx.textAlign="center";ctx.fillText("QTY",mx+mw*.59,y+24);
+          ctx.textAlign="right";ctx.fillText("AMOUNT",mx+mw-14,y+24);ctx.textAlign="left";
+          y+=38;
+          rows.forEach((r,i)=>{
+            if(i%2===1){ctx.fillStyle="#fafcfb";ctx.fillRect(mx,y,mw,44);}
+            ctx.fillStyle="#26352d";ctx.font="500 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(String(r[0]),mx+14,y+27);
+            ctx.textAlign="center";ctx.fillText(String(r[1]),mx+mw*.59,y+27);
+            ctx.textAlign="right";ctx.font="600 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(String(r[2]),mx+mw-14,y+27);ctx.textAlign="left";
+            ctx.strokeStyle="#edf1ee";ctx.beginPath();ctx.moveTo(mx,y+44);ctx.lineTo(mx+mw,y+44);ctx.stroke();
+            y+=44;
+          });
+        } else {
+          ctx.fillStyle="#f7faf8";ctx.fillRect(mx,y,mw,tableH);
+          ctx.fillStyle="#64748b";ctx.font="italic 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText(opts.emptyText || "Amount only",mx+14,y+39);y+=tableH;
+        }
+        if(desc.length){
+          y+=14;ctx.fillStyle="#64748b";ctx.font="700 11px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText("NOTE",mx+4,y+12);ctx.fillStyle="#334155";ctx.font="400 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          desc.forEach((line,i)=>ctx.fillText(line,mx+4,y+34+i*23));y+=descH;
+        }
+        y+=24;
+        if (opts.includePreviousBalance) {
+          const panelH = 104;
+          ctx.fillStyle="#f0f7f2";ctx.beginPath();ctx.roundRect(mx,y,mw,panelH,9);ctx.fill();
+          const balanceRows = [
+            ["PREVIOUS BALANCE", opts.previousBalance],
+            ["AMOUNT RECEIVED", opts.total],
+            ["REMAINING BALANCE", opts.remainingBalance]
+          ];
+          balanceRows.forEach((r,i)=>{
+            const ry=y+25+i*32;
+            ctx.fillStyle=i===2?accent:"#52645a";
+            ctx.font=(i===2?"700 13px":"600 12px")+" system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(r[0],mx+15,ry);
+            ctx.textAlign="right";ctx.fillStyle=i===2?accent:"#1f2937";
+            ctx.font=(i===2?"700 17px":"600 14px")+" system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+            ctx.fillText(r[1],mx+mw-15,ry);ctx.textAlign="left";
+            if(i<2){ctx.strokeStyle="#dce9e0";ctx.beginPath();ctx.moveTo(mx+14,ry+10);ctx.lineTo(mx+mw-14,ry+10);ctx.stroke();}
+          });
+          y+=panelH+15;
+        } else {
+          ctx.fillStyle="#edf6ef";ctx.fillRect(mx,y,mw,84);
+          ctx.fillStyle="#486052";ctx.font="700 12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText(isOut ? "TOTAL PAID" : "TOTAL AMOUNT RECEIVED",mx+16,y+27);
+          ctx.textAlign="right";ctx.fillStyle=accent;
+          ctx.font="700 27px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+          ctx.fillText(opts.total,mx+mw-16,y+61);ctx.textAlign="left";
+          y+=119;
+        }
+        ctx.textAlign="center";ctx.fillStyle="#52645a";
+        ctx.font="500 14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+        ctx.fillText(isOut ? "Thank you." : "Thank you for your payment.",W/2,y);
+        ctx.textAlign="left";
+        lastReceiptFile="payment-receipt-"+opts.date+".png";
+        buildTextReceipt(opts,receiptNo,bizName);
         document.getElementById("receiptDlg").classList.remove("hidden");
       }
       function toSmsText(s) {
@@ -2508,27 +2514,24 @@ nav button.active{color:#087b50!important}
           .trim();
       }
       function buildTextReceipt(opts, receiptNo, bizName) {
-        const biz = data.business || {};
-        const contacts = [];
-        if (biz.phone) contacts.push("Tel: " + biz.phone);
-        const asst = formatAssistantContact(biz);
-        if (asst) contacts.push(asst);
-        const rawLines = [
-          bizName,
-          ...(biz.info ? [biz.info] : []),
-          ...(contacts.length ? [contacts.join(" | ")] : []),
-          "--------------------------------",
-          (opts.badge || "RECEIPT") + " \u00B7 " + receiptNo,
-          "Date: " + dmy(opts.date) + (opts.time ? " " + opts.time : ""),
-          (opts.partyLabel || "Party") + ": " + (opts.party || "-"),
-          ...(opts.rows && opts.rows.length
-            ? opts.rows.map((r) => `${r[0]} x ${r[1]} = ${r[2]}`)
-            : [opts.emptyText || "Amount only"]),
-          ...(opts.description ? ["Note: " + opts.description] : []),
-          "TOTAL: " + opts.total,
+        const isOut = opts.badge === "CASH OUT";
+        const lines = [
+          isOut ? "PAYMENT MADE" : "PAYMENT RECEIVED",
+          "Customer: " + (opts.party || "-"),
+          ...(opts.payments && opts.payments.length ? ["Payment Breakdown:", ...opts.payments.map(p => p.method + ": " + p.amount)] : []),
+          ...(opts.payments && opts.payments.length ? ["TOTAL RECEIVED: " + opts.total] : []),
+          ...(opts.includePreviousBalance ? [
+            "Previous Balance: " + opts.previousBalance,
+            "Amount Received: " + opts.total,
+            "Remaining Balance: " + opts.remainingBalance
+          ] : (opts.payments && opts.payments.length ? [] : ["Amount: " + opts.total])),
+          ...(opts.payments && opts.payments.length ? [] : ["Method: " + (opts.method || "-")]),
+          "Date: " + dmy(opts.date),
+          "Time: " + formatTime12(opts.time),
+          "Thank you for your payment.",
+          bizName
         ];
-        const lines = rawLines.map(toSmsText).filter(Boolean);
-        document.getElementById("receiptText").value = lines.join("\n");
+        document.getElementById("receiptText").value = lines.map(toSmsText).join("\n");
       }
       function copyTextReceipt() {
         const el = document.getElementById("receiptText");
@@ -2550,15 +2553,8 @@ nav button.active{color:#087b50!important}
       function shareTextReceipt() {
         const raw = document.getElementById("receiptText").value;
         const txt = toSmsText(raw);
-        try {
-          const el = document.getElementById("receiptText");
-          el.value = txt;
-          el.select();
-          el.setSelectionRange(0, txt.length);
-          if (navigator.clipboard && navigator.clipboard.writeText)
-            navigator.clipboard.writeText(txt).catch(() => {});
-          else document.execCommand("copy");
-        } catch (e) {}
+
+        // Sending/sharing must never copy automatically; Copy has its own button.
         if (window.Android) {
           for (const fn of ["composeSms", "sendSms", "shareText"]) {
             try {
@@ -2569,13 +2565,14 @@ nav button.active{color:#087b50!important}
             } catch (e) {}
           }
         }
+
         if (navigator.share) {
-          navigator.share({ title: "Cash Receipt", text: txt }).catch(() => {
-            msg("Receipt text copied. Paste it in your SMS or chat app.");
-          });
+          navigator.share({ title: "Cash Receipt", text: txt }).catch(() => {});
           return;
         }
-        msg("Receipt text copied. Paste it in your SMS or chat app.");
+
+        // Fallback: open the phone's SMS app with the message pre-filled.
+        window.location.href = "sms:?body=" + encodeURIComponent(txt);
       }
       function openReceipt(id) {
         const e = data.entries.find((x) => x.id === id);
@@ -2591,14 +2588,20 @@ nav button.active{color:#087b50!important}
         drawReceipt({
           id: e.id,
           badge: e.type === "in" ? "CASH RECEIVED" : "CASH OUT",
+          receiptTitle: "PAYMENT RECEIPT",
+          method: Array.isArray(e.otherPayments) && e.otherPayments.length ? ((cashEntryAmount(e) > 0 && e.otherPayments.length > 0) || e.otherPayments.length > 1 ? "Multiple payment methods" : e.otherPayments[0].method) : (e.method || (isCash(e) ? "Cash" : "-")),
+          payments: Array.isArray(e.otherPayments) && e.otherPayments.length ? [...(cashEntryAmount(e) > 0 ? [{ method: "Cash", amount: money(cashEntryAmount(e)) }] : []), ...e.otherPayments.map(p => ({ method: p.method, amount: money(p.amount) }))] : [],
           date: e.date,
           time: e.time,
           partyLabel: e.type === "in" ? "Customer" : "Paid to",
           party: e.party,
           rows,
-          emptyText: e.noNotes ? "Amount only" : e.method.toUpperCase(),
+          emptyText: Array.isArray(e.otherPayments) && e.otherPayments.length && cashEntryAmount(e) === 0 ? "No cash received" : (e.noNotes ? "Amount only" : e.method.toUpperCase()),
           description: e.description || "",
           total: money(sumEntry(e)),
+          includePreviousBalance: e.type === "in" && !!e.includePreviousBalance,
+          previousBalance: money(Number(e.previousBalance) || 0),
+          remainingBalance: money((Number(e.previousBalance) || 0) - sumEntry(e)),
           color: e.type === "in" ? "#176b45" : "#b42318",
         });
       }
@@ -2608,6 +2611,8 @@ nav button.active{color:#087b50!important}
         drawReceipt({
           id: x.id,
           badge: "NOTE EXCHANGE",
+          receiptTitle: "NOTE EXCHANGE",
+          method: "Cash",
           date: x.date,
           partyLabel: "Type",
           party: "Cash Change",
@@ -2627,21 +2632,27 @@ nav button.active{color:#087b50!important}
         a.download = lastReceiptFile;
         a.click();
       }
-      function shareReceipt() {
+      async function shareReceipt() {
         const c = document.getElementById("receiptCanvas");
-        if (!c.toBlob) {
-          saveReceipt();
+        if (!navigator.share || !c.toBlob) {
+          msg("Sharing pictures is not supported by this browser. Please use Save instead.");
           return;
         }
         c.toBlob(async (blob) => {
+          if (!blob) {
+            msg("Could not prepare the receipt for sharing.");
+            return;
+          }
           try {
-            const file = new File([blob], lastReceiptFile, { type: "image/png" });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              await navigator.share({ files: [file], title: "Cash Receipt" });
+            const file = new File([blob], lastReceiptFile || "payment-receipt.png", { type: "image/png" });
+            if (!navigator.canShare || !navigator.canShare({ files: [file] })) {
+              msg("This device or browser cannot share receipt pictures. Please use Save instead.");
               return;
             }
-          } catch (err) {}
-          saveReceipt();
+            await navigator.share({ files: [file], title: "Payment Receipt" });
+          } catch (err) {
+            if (err && err.name !== "AbortError") msg("Unable to open the sharing menu. Please try again.");
+          }
         }, "image/png");
       }
       function printReceipt() {
@@ -2852,7 +2863,24 @@ nav button.active{color:#087b50!important}
         body.entry-screen #changePage .card { padding: 10px; }
         body.entry-screen #changePage .formgrid { gap: 6px; }
       }
-</style></head><body>
+</style>
+<style id="compact-modern-header">
+/* Compact white header with subtle green identity */
+header{
+  background:#ffffff!important;
+  color:#183c2b!important;
+  padding:10px 15px!important;
+  border-radius:0 0 14px 14px!important;
+  border-bottom:1px solid #e5eee8!important;
+  box-shadow:0 2px 9px rgba(20,55,35,.045)!important;
+}
+header .brand{gap:10px!important}
+header .app-logo{width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e1eee6!important;border-radius:12px!important;filter:none!important}
+header h1{color:#145c3b!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.35px!important;margin:0 0 2px!important}
+header small{color:#718078!important;font-size:11px!important;opacity:1!important}
+</style>
+
+</head><body>
   <div class="hdr"><div><h1>${bizName}</h1>${bizInfo}${bizPhone}</div><div class="meta"><div><strong>Statement Report</strong></div><div>From: ${r.from}</div><div>To: ${r.to}</div></div></div>
   <div class="grid">
    <div class="box"><span>Previous Remaining</span><b>${money(r.prevRemaining)}</b></div>
@@ -3011,7 +3039,7 @@ nav button.active{color:#087b50!important}
         if (a4Contacts.length) ctx.fillText(a4Contacts.join(" · "), pad + 30, pad + 96);
         if (biz.info) ctx.fillText(biz.info, pad + 30, pad + 124);
         ctx.textAlign = "right";
-        ctx.fillStyle = "#fef9c3";
+        ctx.fillStyle = "#ffffff";
         ctx.font = "700 22px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
         ctx.fillText("STATEMENT REPORT (A4)", W - pad - 30, pad + 58);
         ctx.fillStyle = "#ffffff";
@@ -3299,8 +3327,8 @@ nav button.active{color:#087b50!important}
             "روزانہ وصولی · نقد ادائیگی · نوٹوں کا حساب",
           Dashboard: "ڈیش بورڈ",
           "TOTAL CASH IN DRAWER": "دراز میں کل نقد رقم",
-          "Today's Cash Received": "آج کی نقد وصولی",
-          "Today's Cash Out": "آج کی نقد ادائیگی",
+          "Received": "وصولی",
+          "Cash Out": "ادائیگی",
           "Today's Cash Note Details": "آج کے نوٹوں کی تفصیل",
           Denomination: "نوٹ",
           Note: "نوٹ",
@@ -3585,63 +3613,6 @@ nav button.active{color:#087b50!important}
         p.innerHTML = `<div class="card"><div class="row"><h2>${title}</h2><button class="btn light small" onclick="document.getElementById('xp').classList.add('hidden')">Back</button></div>${html}</div>`;
         p.classList.remove("hidden");
       }
-      /* daily closing count */
-      function openCount() {
-        panel(
-          "Daily closing count",
-          `<p>Count the real money in your drawer now.</p>${DENOMS.map((d) => `<label>${d} notes<input type="number" inputmode="numeric" min="0" id="k${d}" oninput="showDiff()"></label>`).join("")}<label>Other cash (without note details), Rs.<input type="number" inputmode="numeric" min="0" id="kOther" oninput="showDiff()"></label><h3 id="kResult"></h3><button class="btn" onclick="saveCount()">Save closing count</button>${(
-            data.counts || []
-          )
-            .slice(-15)
-            .reverse()
-            .map((c) => `<p>${dmy(c.date)}: ${diffText(c.diff)}</p>`)
-            .join("")}`,
-        );
-        showDiff();
-      }
-      const diffText = (v) =>
-        v === 0 ? "Matched ✓" : (v < 0 ? "Short " : "Extra ") + money(Math.abs(v));
-      function counted() {
-        const notes = {};
-        DENOMS.forEach(
-          (d) => (notes[d] = Math.max(0, parseInt(document.getElementById("k" + d).value) || 0)),
-        );
-        return {
-          notes,
-          total: totalNotes(notes) + (Number(document.getElementById("kOther").value) || 0),
-        };
-      }
-      function showDiff() {
-        const c = counted(),
-          app = notesAt(),
-          lines = DENOMS.map((d) => {
-            const v = c.notes[d] - (Number(app[d]) || 0);
-            return v ? `${d}: ${v > 0 ? v + " extra" : -v + " missing"}` : "";
-          }).filter(Boolean);
-        document.getElementById("kResult").innerHTML =
-          `App: ${money(balanceAt())}<br>You: ${money(c.total)}<br>${diffText(c.total - balanceAt())}<br><small>${lines.join("<br>")}</small>`;
-      }
-      function saveCount() {
-        const c = counted();
-        ask(`Save this count? ${diffText(c.total - balanceAt())}`, () => {
-          const before = data.counts || [];
-          data.counts = [
-            ...before,
-            {
-              date: today(),
-              notes: c.notes,
-              total: c.total,
-              expected: balanceAt(),
-              diff: c.total - balanceAt(),
-            },
-          ].slice(-400);
-          if (!persist()) {
-            data.counts = before;
-            return;
-          }
-          openCount();
-        });
-      }
       /* customer ledger */
       let names = [];
       function openLedger() {
@@ -3664,7 +3635,7 @@ nav button.active{color:#087b50!important}
         return {
           lines: l.map(
             (e) =>
-              `${dmy(e.date)} ${e.time || ""}  No. ${rcp(e.id)}  ${e.type === "in" ? "Received" : "Paid"} ${money(sumEntry(e))}`,
+              `${dmy(e.date)} ${formatTime12(e.time)}  No. ${rcp(e.id)}  ${e.type === "in" ? "Received" : "Paid"} ${money(sumEntry(e))}`,
           ),
           totals: [
             `Total received: ${money(sum("in"))}`,
@@ -3714,7 +3685,7 @@ nav button.active{color:#087b50!important}
             ? items
                 .map(({ l, i }) => {
                   const x = logDetails(l);
-                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.old)}</b><p>Deleted: ${new Date(l.at).toLocaleString("en-GB")}</p><p>${x.details}</p><p>${escapeHtml(x.e.description || "")}</p><button class="btn light small" onclick="restoreDeleted(${i})">↶ Restore deleted entry</button></div>`;
+                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.old)}</b><p>Deleted: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${escapeHtml(x.e.description || "")}</p><button class="btn light small" onclick="restoreDeleted(${i})">↶ Restore deleted entry</button></div>`;
                 })
                 .join("")
             : '<p class="empty">Recycle Bin is empty.</p>',
@@ -3775,7 +3746,7 @@ nav button.active{color:#087b50!important}
             ? items
                 .map(({ l, i }) => {
                   const x = logDetails(l);
-                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.new)} </b><p>Edited: ${new Date(l.at).toLocaleString("en-GB")}</p><p>${x.details}</p><p>${x.amount(l.old)} → ${x.amount(l.new)}</p><button class="btn light small" onclick="restoreLog(${i})">↶ Undo edit / Restore previous version</button></div>`;
+                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.new)} </b><p>Edited: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${x.amount(l.old)} → ${x.amount(l.new)}</p><button class="btn light small" onclick="restoreLog(${i})">↶ Undo edit / Restore previous version</button></div>`;
                 })
                 .join("")
             : '<p class="empty">No edited entries yet.</p>',
@@ -3917,26 +3888,160 @@ nav button.active{color:#087b50!important}
           k === "C" ? "" : k === "⌫" ? xin.value.slice(0, -1) : (xin.value + k).slice(0, 4);
         unlock();
       }
-      /* 3. time of each entry */
-      const nowTime = () => new Date().toTimeString().slice(0, 5);
-      document
-        .getElementById("entryDate")
-        .closest("label")
-        .insertAdjacentHTML(
-          "afterend",
-          '<label style="grid-column:1/-1">Time<input type="time" id="entryTime"></label>',
-        );
+      /* 3. Separate date and time fields for cash received / cash out */
+      const datePicker = document.getElementById("entryDatePicker");
+      const timePicker = document.getElementById("entryTimePicker");
+      const dateDisplay = document.getElementById("entryDateDisplay");
+      const timeDisplay = document.getElementById("entryTimeDisplay");
+      const fmtEntryDate = (v) => { if(!v) return ""; const [y,m,d]=v.split("-"); return `${d}/${m}/${y}`; };
+      const fmtEntryTime = (v) => { if(!v) return ""; let [h,m]=v.split(":").map(Number); const ap=h>=12?"PM":"AM"; h=h%12||12; return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")} ${ap}`; };
+      const syncEntryDateTime = () => {
+        document.getElementById("entryDate").value = datePicker.value || "";
+        document.getElementById("entryTime").value = timePicker.value || "";
+        dateDisplay.value = fmtEntryDate(datePicker.value);
+        timeDisplay.value = fmtEntryTime(timePicker.value);
+      };
+      const setCurrentEntryDateTime = () => {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        datePicker.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+        timePicker.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        syncEntryDateTime();
+      };
       const showForm0 = showForm;
       showForm = function (t) {
         showForm0(t);
-        document.getElementById("entryTime").value = nowTime();
+        setCurrentEntryDateTime();
       };
       const editEntry0 = editEntry;
       editEntry = function (id) {
         editEntry0(id);
         const e = data.entries.find((x) => x.id === id);
-        if (e) document.getElementById("entryTime").value = e.time || "";
+        if (e) {
+          datePicker.value = e.date || "";
+          timePicker.value = e.time || "00:00";
+          syncEntryDateTime();
+        }
       };
+      const saveEntry0 = saveEntry;
+      saveEntry = function () {
+        syncEntryDateTime();
+        saveEntry0();
+      };
+      let entryPickerMode="date", entryPickerMonth=new Date();
+      function openEntryPicker(mode){
+        entryPickerMode=mode;
+        const back=document.getElementById("entryPickerBackdrop");
+        document.getElementById("entryPickerTitle").textContent=mode==="date"?"Select date":"Select time";
+        document.getElementById("entryCalendar").classList.toggle("hidden",mode!=="date");
+        document.getElementById("entryTimePanel").classList.toggle("hidden",mode!=="time");
+        if(mode==="date"){
+          const v=datePicker.value||today(); const [y,m]=v.split("-").map(Number); entryPickerMonth=new Date(y,m-1,1); renderEntryCalendar();
+        } else {
+          if (!timePicker.value) {
+            const now = new Date();
+            timePicker.value = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+          }
+          renderClockPicker(timePicker.value);
+        }
+        back.classList.add("open");
+      }
+      function closeEntryPicker(){document.getElementById("entryPickerBackdrop").classList.remove("open");}
+      function shiftEntryMonth(n){entryPickerMonth.setMonth(entryPickerMonth.getMonth()+n);renderEntryCalendar();}
+      function renderEntryCalendar(){
+        const y=entryPickerMonth.getFullYear(),m=entryPickerMonth.getMonth();
+        document.getElementById("entryPickerMonth").textContent=entryPickerMonth.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+        const first=new Date(y,m,1).getDay(), count=new Date(y,m+1,0).getDate(), val=datePicker.value;
+        let html=""; for(let i=0;i<first;i++) html+='<button disabled type="button"></button>';
+        for(let d=1;d<=count;d++){const v=`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;const cls=[v===val?"selected":"",v===today()?"today":""].join(" ");html+=`<button type="button" class="${cls}" onclick="chooseEntryDay('${v}')">${d}</button>`;}
+        document.getElementById("entryPickerDays").innerHTML=html;
+      }
+      function chooseEntryDay(v){datePicker.value=v;syncEntryDateTime();renderEntryCalendar();}
+      let selectedClockTime="00:00", clockStage="hour";
+      function clockParts(){const [h,m]=selectedClockTime.split(":").map(Number);return {h,m,ap:h>=12?"PM":"AM",h12:h%12||12};}
+      function renderClockPicker(current){
+        selectedClockTime=current||"00:00";clockStage="hour";drawClockFace();
+      }
+      function drawClockFace(){
+        const face=document.getElementById("entryClockFace"), r=clockParts();
+        document.getElementById("clockHourValue").textContent=String(r.h12).padStart(2,"0");
+        document.getElementById("clockMinuteValue").textContent=String(r.m).padStart(2,"0");
+        document.getElementById("clockHourValue").classList.toggle("active",clockStage==="hour");
+        document.getElementById("clockMinuteValue").classList.toggle("active",clockStage==="minute");
+        document.getElementById("clockAmValue").classList.toggle("active",r.ap==="AM");
+        document.getElementById("clockPmValue").classList.toggle("active",r.ap==="PM");
+        let html="";
+        if(clockStage==="hour"){
+          for(let i=0;i<12;i++){
+            const angle=(i*30-90)*Math.PI/180, x=50+39*Math.cos(angle), y=50+39*Math.sin(angle);
+            const value=i===0?12:i, selected=value===r.h12;
+            html+=`<button type="button" class="clock-number${selected?" selected":""}" style="left:${x}%;top:${y}%" onclick="chooseClockValue(${value})">${value}</button>`;
+          }
+        } else {
+          // Render 60 individually tappable minute targets; label every five minutes.
+          for(let i=0;i<60;i++){
+            const angle=(i*6-90)*Math.PI/180, x=50+42*Math.cos(angle), y=50+42*Math.sin(angle);
+            const label=(i%5===0)?String(i).padStart(2,"0"):"";
+            html+=`<button type="button" class="clock-minute-hit${i===r.m?" selected":""}" style="left:${x}%;top:${y}%" aria-label="${i} minutes" onclick="chooseClockMinute(${i});event.stopPropagation()">${label}</button>`;
+          }
+          const angle=(r.m*6);
+          html+=`<div class="clock-hand" style="transform:translate(-50%,-100%) rotate(${angle}deg)"></div>`;
+        }
+        face.innerHTML=html;
+        document.getElementById("clockHint").textContent=clockStage==="hour"?"Select hour":"Touch or drag around the clock for any minute";
+      }
+      function chooseClockValue(value){
+        const r=clockParts();
+        if(clockStage==="hour"){
+          let h=value%12+(r.ap==="PM"?12:0);selectedClockTime=`${String(h).padStart(2,"0")}:${String(r.m).padStart(2,"0")}`;clockStage="minute";
+        } else {selectedClockTime=`${String(r.h).padStart(2,"0")}:${String(value).padStart(2,"0")}`;}
+        drawClockFace();
+      }
+      function chooseClockMinute(value){
+        const r=clockParts();
+        const minute=Math.max(0,Math.min(59,Number(value)||0));
+        selectedClockTime=`${String(r.h).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+        drawClockFace();
+      }
+      function updateClockMinuteDisplay(){
+        const r=clockParts();
+        document.getElementById("clockMinuteValue").textContent=String(r.m).padStart(2,"0");
+        const hand=document.querySelector("#entryClockFace .clock-hand");
+        if(hand) hand.style.transform=`translate(-50%,-100%) rotate(${r.m*6}deg)`;
+      }
+      function setClockMinuteFromPointer(e){
+        if(clockStage!=="minute") return;
+        const face=document.getElementById("entryClockFace"),rect=face.getBoundingClientRect();
+        const dx=e.clientX-(rect.left+rect.width/2),dy=e.clientY-(rect.top+rect.height/2);
+        if(Math.hypot(dx,dy)<12) return;
+        let deg=Math.atan2(dy,dx)*180/Math.PI+90; if(deg<0)deg+=360;
+        const minute=Math.round(deg/6)%60, r=clockParts();
+        selectedClockTime=`${String(r.h).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+        updateClockMinuteDisplay();
+      }
+      document.addEventListener("DOMContentLoaded",()=>{
+      const entryClockFace=document.getElementById("entryClockFace");
+      let clockPointerDown=false;
+      entryClockFace.addEventListener("pointerdown",e=>{
+        if(clockStage!=="minute")return;
+        clockPointerDown=true;
+        if(entryClockFace.setPointerCapture) entryClockFace.setPointerCapture(e.pointerId);
+        setClockMinuteFromPointer(e);
+        e.preventDefault();
+      });
+      entryClockFace.addEventListener("pointermove",e=>{if(clockPointerDown)setClockMinuteFromPointer(e);});
+      entryClockFace.addEventListener("pointerup",e=>{if(clockPointerDown)setClockMinuteFromPointer(e);clockPointerDown=false;});
+      entryClockFace.addEventListener("pointercancel",()=>{clockPointerDown=false;});
+      });
+      function setClockPeriod(ap){const r=clockParts();let h=r.h%12+(ap==="PM"?12:0);selectedClockTime=`${String(h).padStart(2,"0")}:${String(r.m).padStart(2,"0")}`;drawClockFace();}
+      function confirmEntryPicker(){
+        if(entryPickerMode==="time") {
+          timePicker.value=selectedClockTime;
+        }
+        syncEntryDateTime();closeEntryPicker();
+      }
+      datePicker.addEventListener("change", syncEntryDateTime);
+      timePicker.addEventListener("change", syncEntryDateTime);
       /* 4. customer statement as text, PDF or picture */
       function ledgerCanvas(n) {
         const x = ledger(n),
@@ -4000,17 +4105,17 @@ nav button.active{color:#087b50!important}
         if (acts && first) first.after(acts);
         first.insertAdjacentHTML(
           "afterbegin",
-          '<div id="bizName" style="font-weight:800;font-size:13px;color:#17806b;margin-bottom:4px"></div>',
+          '<div id="dashboardBusinessName" style="font-weight:800;font-size:13px;color:#17806b;margin-bottom:4px"></div>',
         );
         const split = document.getElementById("currentSplit"),
           total = document.getElementById("currentBalance"),
           h1 = document.querySelector("header h1");
         const digits = (t) => (t.match(/-?[\d,]+/g) || []).join("|");
         function tidy() {
-          const same = digits(split.textContent) === digits(total.textContent);
-          split.style.display = same ? "none" : "";
-          document.getElementById("bizName").textContent =
-            (data.business && data.business.name) || (h1 ? h1.textContent : "");
+          split.textContent = "";
+          split.style.display = "none";
+          document.getElementById("dashboardBusinessName").textContent =
+            (data.business && data.business.name) || "";
         }
         [split, total, h1].forEach(
           (e) =>
@@ -4030,13 +4135,14 @@ nav button.active{color:#087b50!important}
         const body = document.getElementById("todayNotes"),
           h = body.closest(".card").querySelector("h2");
         function title() {
-          const d = document.getElementById("dashPick"),
-            other = d && d.value && d.value !== today();
+          const d = document.getElementById("dashDateInput"),
+            selectedDate = (d && d.value) || today(),
+            other = selectedDate !== today();
           const t = !dayOnly()
-            ? "Drawer Note Details"
+            ? "Drawer Cash Notes"
             : other
-              ? "Cash Note Details"
-              : "Today's Cash Note Details";
+              ? "Cash Notes"
+              : "Today's Cash Notes";
           const ur = document.documentElement.lang === "ur",
             v = ur && !dayOnly() ? "دراز کے نوٹوں کی تفصیل" : t;
           if (h.textContent !== v) h.textContent = v;
@@ -4045,5 +4151,7 @@ nav button.active{color:#087b50!important}
         title();
       })();
     </script>
+
+<div class="entry-picker-backdrop" id="entryPickerBackdrop" onclick="if(event.target===this)closeEntryPicker()"><div class="entry-picker" role="dialog" aria-modal="true"><div class="entry-picker-top"><strong id="entryPickerTitle">Select date</strong><button type="button" onclick="closeEntryPicker()">×</button></div><div id="entryCalendar"><div class="picker-month"><button type="button" onclick="shiftEntryMonth(-1)">‹</button><b id="entryPickerMonth"></b><button type="button" onclick="shiftEntryMonth(1)">›</button></div><div class="picker-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="picker-days" id="entryPickerDays"></div></div><div id="entryTimePanel" class="hidden"><div class="clock-picker"><div class="clock-readout"><button type="button" id="clockHourValue" class="active" onclick="clockStage='hour';drawClockFace()">06</button><span class="clock-colon">:</span><button type="button" id="clockMinuteValue" onclick="clockStage='minute';drawClockFace()">00</button></div><div class="clock-face" id="entryClockFace" aria-label="Analog time selection"></div><div class="clock-bottom"><button type="button" id="clockAmValue" onclick="setClockPeriod('AM')">AM</button><button type="button" id="clockPmValue" onclick="setClockPeriod('PM')">PM</button></div><p class="clock-hint" id="clockHint">Select hour</p></div></div><div class="picker-actions"><button type="button" onclick="closeEntryPicker()">Cancel</button><button type="button" class="primary" onclick="confirmEntryPicker()">Done</button></div></div></div>
   </body>
 </html>
