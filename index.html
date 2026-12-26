@@ -83,11 +83,9 @@ body.outform #formPage .btn[onclick^=saveEntry]{background:#b42318}
 #settingsPage .wide{width:100%;margin-top:12px;padding:11px}
 .item{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid #e8eeea;padding:12px 2px;font:inherit;font-weight:600;color:#17221d;text-align:left}
 .danger{width:100%;background:#fff;color:#b42318;border:1.5px solid #e6b0ab;border-radius:12px;padding:12px;font:inherit;font-weight:700;margin-bottom:12px}
-/* coloured strip behind the phone's status bar */
-body::before{content:"";position:fixed;left:0;right:0;top:0;height:44px;background:#1f9d5c;z-index:15}
-body.compact.outform::before{background:#b42318}
-body.compact main{padding-top:54px}
-header{padding-top:52px;padding-bottom:14px}
+/* Keep the app header directly below the Android status bar. */
+body.compact main{padding-top:16px}
+header{padding-top:16px;padding-bottom:14px}
 [dir=rtl] th,[dir=rtl] .item{text-align:right}
 [dir=rtl] th:not(:first-child),[dir=rtl] td:not(:first-child){text-align:left}
 #settingsPage select{height:52px!important;padding:0 12px!important;line-height:normal}
@@ -108,6 +106,20 @@ header{padding-top:52px;padding-bottom:14px}
 #receiptActions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 /* pop-ups always in front of the receipt window */
 #dlg{z-index:1000!important}
+/* Clean app layout: hide the large business banner; keep business details in receipt settings. */
+header{display:none!important}
+body:not(.compact) main{padding-top:14px!important}
+
+/* Professional Tools menu */
+.tool-list{display:flex;flex-direction:column;gap:11px}
+.tool-option{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:14px 13px;border:1px solid #d5e8dd;border-radius:15px;background:#fff;box-shadow:0 2px 8px #10251a0b;color:var(--ink);font:inherit;cursor:pointer;min-height:76px}
+.tool-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:12px;background:#e6f6ee;color:#17806b;font-size:23px;font-weight:700}
+.tool-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.tool-copy b{font-size:15px;color:#17211b}
+.tool-copy small{font-size:12px;line-height:1.4;color:#718078;font-weight:400}
+.tool-arrow{font-size:25px;color:#17806b;line-height:1}
+[dir=rtl] .tool-option{text-align:right}
+[dir=rtl] .tool-arrow{transform:rotate(180deg)}
 </style>
  
 </head>
@@ -217,6 +229,15 @@ header{padding-top:52px;padding-bottom:14px}
   <div id="rangeReportPreview" style="margin-top:12px"></div>
  </div>
 </section>
+<section id="toolsPage" class="hidden">
+ <h2 class="ptitle">Tools</h2>
+ <div class="tool-list">
+  <button class="tool-option" onclick="openLedger()"><span class="tool-icon">▤</span><span class="tool-copy"><b>Customer Ledger</b><small>View each customer's received and paid transactions</small></span><span class="tool-arrow">›</span></button>
+  <button class="tool-option" onclick="openRecycleBin()"><span class="tool-icon">♻</span><span class="tool-copy"><b>Recycle Bin</b><small>Recover transactions you have deleted</small></span><span class="tool-arrow">›</span></button>
+  <button class="tool-option" onclick="openLog()"><span class="tool-icon">↶</span><span class="tool-copy"><b>Edit History</b><small>Review changes and restore previous versions</small></span><span class="tool-arrow">›</span></button>
+  <button class="tool-option" onclick="go('settingsPage')"><span class="tool-icon">⚙</span><span class="tool-copy"><b>Settings</b><small>Manage PIN, denominations and backups</small></span><span class="tool-arrow">›</span></button>
+ </div>
+</section>
 <section id="settingsPage" class="hidden">
  <h2 class="ptitle">Settings</h2>
  <div class="card">
@@ -282,11 +303,9 @@ header{padding-top:52px;padding-bottom:14px}
 </div>
 <nav>
  <button id="nav-dashboard" class="active" onclick="go('dashboard')"><span class="ico">⌂</span>Home</button>
- <button id="nav-in" onclick="showForm('in')"><span class="ico">＋</span>Receive</button>
- <button id="nav-out" onclick="showForm('out')"><span class="ico">－</span>Cash Out</button>
  <button id="nav-history" onclick="go('historyPage')"><span class="ico">◷</span>History</button>
  <button id="nav-reports" onclick="go('reportsPage')"><span class="ico">▤</span>Report</button>
- <button id="nav-more" onclick="go('settingsPage')"><span class="ico">☰</span>More</button>
+ <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
 </nav>
 <script>
 function ask(text,onYes){const $=i=>document.getElementById(i);$('dlgText').textContent=text;$('dlgNo').style.visibility=onYes?'visible':'hidden';$('dlg').classList.remove('hidden');$('dlgNo').onclick=()=>$('dlg').classList.add('hidden');$('dlgYes').onclick=()=>{$('dlg').classList.add('hidden');if(onYes)onYes()}}
@@ -338,7 +357,7 @@ const viewCheque=date=>dayOnly()?chequeSum(entriesFor(date),'in')-chequeSum(entr
 function shortNote(next){const keep=data.entries;for(const date of [null,...new Set([...keep,...next].map(e=>e.date))]){data.entries=keep;const a=notesAt(date);data.entries=next;const b=notesAt(date);const loose=n=>{data.entries=n;const v=balanceAt(date)-totalNotes(notesAt(date));data.entries=keep;return v},was=loose(keep);if(loose(next)<Math.min(0,was))return{loose:true,have:Math.max(0,was)};const d=DENOMS.find(d=>(b[d]||0)<0&&(b[d]||0)<(a[d]||0));if(d)return{d,have:Math.max(0,a[d]||0)}}return null}
 function markSeg(id,v){document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 function setScope(v){const before=data.scope;data.scope=v;if(!persist())data.scope=before;renderDashboard();renderSettings()}
-function go(page){if(page!=='formPage')document.body.classList.remove('outform');document.body.classList.toggle('compact',page==='formPage'||page==='settingsPage');window.scrollTo(0,0);['dashboard','formPage','changePage','historyPage','reportsPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let nav=page==='dashboard'?'dashboard':page==='historyPage'?'history':page==='reportsPage'?'reports':page==='settingsPage'?'more':'';if(nav)document.getElementById('nav-'+nav).classList.add('active');if(page==='dashboard')renderDashboard();if(page==='changePage')renderChangeForm();if(page==='historyPage')renderHistory();if(page==='reportsPage'){document.getElementById('reportDate').value=today();initRangeReportDates();switchReportMode(reportMode)}if(page==='settingsPage')renderSettings()}
+function go(page){if(page!=='formPage')document.body.classList.remove('outform');document.body.classList.toggle('compact',page==='formPage'||page==='settingsPage');window.scrollTo(0,0);['dashboard','formPage','changePage','historyPage','reportsPage','toolsPage','settingsPage'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==page));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));let nav=page==='dashboard'?'dashboard':page==='historyPage'?'history':page==='reportsPage'?'reports':page==='toolsPage'?'tools':'';if(nav)document.getElementById('nav-'+nav).classList.add('active');if(page==='dashboard')renderDashboard();if(page==='changePage')renderChangeForm();if(page==='historyPage')renderHistory();if(page==='reportsPage'){document.getElementById('reportDate').value=today();initRangeReportDates();switchReportMode(reportMode)}if(page==='settingsPage')renderSettings()}
 
 let editingChangeId=null;
 function showChangeForm(id=null){
@@ -1085,7 +1104,7 @@ if(LANG==='ur'){
 const T={'Cash Drawer Manager':'کیش ڈرار مینیجر','Daily collection · Cash payments · Note balance':'روزانہ وصولی · نقد ادائیگی · نوٹوں کا حساب',
 'Dashboard':'ڈیش بورڈ','TOTAL CASH IN DRAWER':'دراز میں کل نقد رقم',"Today's Cash Received":'آج کی نقد وصولی',"Today's Cash Out":'آج کی نقد ادائیگی',"Today's Cash Note Details":'آج کے نوٹوں کی تفصیل',
 'Denomination':'نوٹ','Note':'نوٹ','Quantity':'تعداد','Amount':'رقم','Total':'کل','Quick Actions':'فوری کام','＋ Cash Received':'＋ رقم وصولی','− Cash Out':'− ادائیگی','⇄ Change Notes':'⇄ نوٹ تبدیل کریں','Recent Transactions':'حالیہ لین دین',
-'Home':'ہوم','Receive':'وصولی','Cash Out':'ادائیگی','History':'ریکارڈ','Report':'رپورٹ','More':'مزید','Cash Received':'رقم وصولی','Edit Cash Received':'وصولی میں ترمیم','Edit Cash Out':'ادائیگی میں ترمیم','Back':'واپس',
+'Home':'ہوم','Receive':'وصولی','Cash Out':'ادائیگی','History':'ریکارڈ','Report':'رپورٹ','More':'مزید','Tools':'ٹولز','Cash Received':'رقم وصولی','Edit Cash Received':'وصولی میں ترمیم','Edit Cash Out':'ادائیگی میں ترمیم','Back':'واپس',
 'Date':'تاریخ','Payment type':'ادائیگی کا طریقہ','Cash':'نقد','Cheque':'چیک','Customer name':'گاہک کا نام','Paid to / Purpose':'کس کو دیا / مقصد','Note / Description':'نوٹ / تفصیل','Amount only (no note details)':'صرف رقم (نوٹوں کی تفصیل کے بغیر)','Amount (Rs.)':'رقم (روپے)','Entry Total':'کل رقم','Save Transaction':'محفوظ کریں',
 'Enter customer name':'گاہک کا نام لکھیں','Type name or purpose':'نام یا مقصد لکھیں','Optional details':'اضافی تفصیل (اختیاری)','Search customer / purpose / note':'گاہک / مقصد / نوٹ تلاش کریں','Search...':'تلاش کریں...','New value, e.g. 100':'نیا نوٹ، مثلاً 100',
 'Change Notes':'نوٹ تبدیل کریں','Edit Note Change':'نوٹ تبدیلی میں ترمیم','Exchange notes without changing the total cash in your drawer.':'کل رقم بدلے بغیر نوٹ تبدیل کریں۔','Give denomination':'دیا جانے والا نوٹ','Give quantity':'دی گئی تعداد','Receive denomination':'لیا جانے والا نوٹ','Receive quantity':'لی گئی تعداد','Value given':'دی گئی رقم','Value received':'لی گئی رقم','Difference':'فرق','Save Change':'تبدیلی محفوظ کریں','⇄ Note Change':'⇄ نوٹ تبدیلی','CASH EXCHANGE':'نوٹ تبدیلی',
@@ -1118,7 +1137,9 @@ function numberEntries(){let n=Math.max(0,...data.entries.map(e=>e.no||0),data.l
 let seen=data,snap=JSON.parse(JSON.stringify(data.entries));
 const savePlain=persist;
 persist=function(){numberEntries();const logBefore=(data.log||[]).slice();
- if(seen===data){const now=new Map(data.entries.map(e=>[e.id,e]));snap.forEach(o=>{const e=now.get(o.id);if(!e||JSON.stringify(e)!==JSON.stringify(o))(data.log=data.log||[]).push({at:new Date().toISOString(),what:e?'Edited':'Deleted',old:o,amount:e?sumEntry(e):null})});if(data.log)data.log=data.log.slice(-200)}
+ if(seen===data){const now=new Map(data.entries.map(e=>[e.id,e])),before=new Map(snap.map(e=>[e.id,e])),ids=new Set([...before.keys(),...now.keys()]);
+  ids.forEach(id=>{const old=before.get(id)||null,cur=now.get(id)||null;if(JSON.stringify(old)!==JSON.stringify(cur)){(data.log=data.log||[]).push({at:new Date().toISOString(),what:!old?'Added':!cur?'Deleted':'Edited',old:old?JSON.parse(JSON.stringify(old)):null,new:cur?JSON.parse(JSON.stringify(cur)):null})}});
+  if(data.log)data.log=data.log.slice(-200)}
  const ok=savePlain();if(ok){seen=data;snap=JSON.parse(JSON.stringify(data.entries))}else data.log=logBefore;return ok};
 numberEntries();snap=JSON.parse(JSON.stringify(data.entries));
 function panel(title,html){const p=document.getElementById('xp');p.innerHTML=`<div class="card"><div class="row"><h2>${title}</h2><button class="btn light small" onclick="document.getElementById('xp').classList.add('hidden')">Back</button></div>${html}</div>`;p.classList.remove('hidden')}
@@ -1134,15 +1155,19 @@ function openLedger(){names=[...new Set(data.entries.map(e=>e.party.trim()))].so
 function ledger(n){const l=data.entries.filter(e=>e.party.trim()===n).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id),sum=t=>l.filter(e=>e.type===t).reduce((s,e)=>s+sumEntry(e),0);return{lines:l.map(e=>`${dmy(e.date)} ${e.time||''}  No. ${rcp(e.id)}  ${e.type==='in'?'Received':'Paid'} ${money(sumEntry(e))}`),totals:[`Total received: ${money(sum('in'))}`,`Total paid: ${money(sum('out'))}`,`Net: ${money(sum('in')-sum('out'))}`]}}
 function showLedger(i){const x=ledger(names[i]);panel(escapeHtml(names[i]),`${x.lines.map(t=>`<p>${t}</p>`).join('')}<h3>${x.totals.join('<br>')}</h3><button class="btn" onclick="shareLedger(${i})">Share statement</button>`)}
 function shareLedger(i){const x=ledger(names[i]),text=[(data.business&&data.business.name)||'Cash Drawer Manager','Statement: '+names[i],...x.lines,...x.totals].join('\n');if(window.Android&&Android.shareText)Android.shareText(text);else if(navigator.share)navigator.share({text}).catch(()=>{});else msg(text)}
-/* change history */
-function openLog(){panel('Edited and deleted entries',(data.log||[]).slice().reverse().map(l=>`<p><b>${l.what}</b> ${new Date(l.at).toLocaleString('en-GB')}<br>No. ${String(l.old.no||'-').padStart(4,'0')} · ${dmy(l.old.date)} · ${escapeHtml(l.old.party)}<br>${l.old.type==='in'?'Received':'Paid'} ${money(sumEntry(l.old))}${l.amount===null?'':' → '+money(l.amount)}</p>`).join('')||'<p>Nothing edited or deleted yet.</p>')}
+/* Separate recovery areas: deleted transactions and previous edited versions. */
+function logDetails(l){const e=l.old||l.new||{},amount=x=>x?money(sumEntry(x)):'—';return {e,amount,details:`No. ${String(e.no||'-').padStart(4,'0')} · ${dmy(e.date)} · ${escapeHtml(e.party||'')}`}}
+function openRecycleBin(){const logs=data.log||[],items=logs.map((l,i)=>({l,i})).filter(x=>x.l.what==='Deleted'&&!x.l.restoredAt).reverse();panel('Recycle Bin',items.length?items.map(({l,i})=>{const x=logDetails(l);return `<div class="entry"><b>${x.e.type==='in'?'＋ Received':'− Paid'} · ${x.amount(l.old)}</b><p>Deleted: ${new Date(l.at).toLocaleString('en-GB')}</p><p>${x.details}</p><p>${escapeHtml(x.e.description||'')}</p><button class="btn light small" onclick="restoreDeleted(${i})">↶ Restore deleted entry</button></div>`}).join(''):'<p class="empty">Recycle Bin is empty.</p>')}
+function restoreDeleted(index){const l=(data.log||[])[index];if(!l||l.what!=='Deleted'||l.restoredAt){msg('This deleted entry is no longer available.');return}const target=l.old,id=target&&target.id;if(id==null){msg('This entry cannot be restored.');return}ask('Restore this deleted transaction? Its effect on cash and note balances will be recalculated.',()=>{const before=data.entries,candidate=[...before.filter(e=>e.id!==id),JSON.parse(JSON.stringify(target))];const short=shortNote(candidate);if(short){msg(short.loose?'Cannot restore: this would make the cash balance invalid.':'Cannot restore: this would use more '+short.d+' notes than are available.');return}data.entries=candidate;l.restoredAt=new Date().toISOString();if(!persist()){data.entries=before;delete l.restoredAt;return}renderAll();openRecycleBin();if(!document.getElementById('historyPage').classList.contains('hidden'))renderHistory()})}
+function openLog(){const logs=data.log||[],items=logs.map((l,i)=>({l,i})).filter(x=>x.l.what==='Edited').reverse();panel('Edit History',items.length?items.map(({l,i})=>{const x=logDetails(l);return `<div class="entry"><b>${x.e.type==='in'?'＋ Received':'− Paid'} · ${x.amount(l.new)} </b><p>Edited: ${new Date(l.at).toLocaleString('en-GB')}</p><p>${x.details}</p><p>${x.amount(l.old)} → ${x.amount(l.new)}</p><button class="btn light small" onclick="restoreLog(${i})">↶ Undo edit / Restore previous version</button></div>`}).join(''):'<p class="empty">No edited entries yet.</p>')}
+function restoreLog(index){const l=(data.log||[])[index];if(!l||l.what!=='Edited'){msg('This edit history record is no longer available.');return}const target=l.old,id=target&&target.id;if(id==null){msg('This history record cannot be restored.');return}ask('Restore the previous version? The current version will remain in Edit History, so you can reverse this change too.',()=>{const before=data.entries,candidate=[...before.filter(e=>e.id!==id),JSON.parse(JSON.stringify(target))];const short=shortNote(candidate);if(short){msg(short.loose?'Cannot restore: this would make the cash balance invalid.':'Cannot restore: this would use more '+short.d+' notes than are available.');return}data.entries=candidate;if(!persist()){data.entries=before;return}renderAll();openLog();if(!document.getElementById('historyPage').classList.contains('hidden'))renderHistory()})}
 /* PIN lock */
 const PK='cdm_pin',getPin=()=>{try{return localStorage.getItem(PK)}catch(e){return null}},code=p=>String([...'cdm'+p].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7));
 function lock(){if(!getPin())return;const l=document.getElementById('xlock');l.classList.remove('hidden');document.getElementById('xin').value=''}
 function unlock(){const i=document.getElementById('xin');if(code(i.value)===getPin()){document.getElementById('xlock').classList.add('hidden')}else if(i.value.length>=4){i.value='';i.placeholder='Wrong PIN'}}
 function openPin(){const has=!!getPin();panel('PIN lock',`<p>Write your PIN down. A forgotten PIN can only be cleared by reinstalling the app, then restoring a backup.</p>${has?'<label>Current PIN<input type="password" inputmode="numeric" maxlength="4" id="pOld"></label>':''}<label>New 4-digit PIN<input type="password" inputmode="numeric" maxlength="4" id="pNew"></label><label>Repeat new PIN<input type="password" inputmode="numeric" maxlength="4" id="pRep"></label><button class="btn" onclick="setPin()">Save PIN</button>${has?'<button class="btn light" onclick="setPin(true)">Turn PIN off</button>':''}`)}
 function setPin(off){const v=id=>(document.getElementById(id)||{}).value;if(getPin()&&code(v('pOld'))!==getPin()){msg('Current PIN is wrong.');return}if(!off&&(!/^\d{4}$/.test(v('pNew'))||v('pNew')!==v('pRep'))){msg('Enter the same 4 digits twice.');return}try{off?localStorage.removeItem(PK):localStorage.setItem(PK,code(v('pNew')))}catch(e){msg('Could not save the PIN.');return}document.getElementById('xp').classList.add('hidden');msg(off?'PIN turned off.':'PIN saved.')}
-document.querySelector('#settingsPage .ptitle').insertAdjacentHTML('afterend','<div class="card"><h3>Tools</h3>'+[['openCount','Daily closing count'],['openLedger','Customer ledger'],['openLog','Edit and delete history'],['openPin','PIN lock']].map(([f,t])=>`<button class="btn light xrow" onclick="${f}()">${t}</button>`).join('')+'</div>');
+document.querySelector('#settingsPage .ptitle').insertAdjacentHTML('afterend','<div class="card"><h3>Security</h3><button class="btn light xrow" onclick="openPin()">PIN lock</button></div>');
 document.body.insertAdjacentHTML('beforeend','<div id="xp" class="hidden"></div><div id="xlock" class="hidden"><h2>Enter PIN</h2><input id="xin" type="password" inputmode="numeric" maxlength="4" oninput="unlock()"></div>');
 document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});
 lock();renderAll();
