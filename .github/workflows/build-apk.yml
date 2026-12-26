@@ -216,6 +216,15 @@ jobs:
               }
 
               private class Bridge {
+                  /* Send SMS button: open the phone's share menu with the receipt text */
+                  @JavascriptInterface
+                  public void shareText(String text) {
+                      Intent i = new Intent(Intent.ACTION_SEND);
+                      i.setType("text/plain");
+                      i.putExtra(Intent.EXTRA_TEXT, text);
+                      startActivity(Intent.createChooser(i, "Share receipt"));
+                  }
+
                   @JavascriptInterface
                   public void backup(final String json) {
                       io.execute(new Runnable() { public void run() {
