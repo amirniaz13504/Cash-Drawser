@@ -156,6 +156,25 @@ jobs:
           public class MainActivity extends Activity {
               private static final int LINK_DRIVE = 1, RESTORE = 2;
               private WebView webView;
+              private WebView printView;
+              /* makes the page's Share, Save and Print buttons work inside the app */
+              private static final String SHIM =
+                  "(function(){\n" +
+                  "if(window.__shim)return;window.__shim=1;\n" +
+                  "function b64(blob,cb){var r=new FileReader();r.onload=function(){cb(String(r.result).split(',')[1])};r.readAsDataURL(blob)}\n" +
+                  "navigator.canShare=function(){return true};\n" +
+                  "navigator.share=function(d){return new Promise(function(done){\n" +
+                  " var f=d&&d.files&&d.files[0];\n" +
+                  " if(f){b64(f,function(s){Android.shareFile(f.name,f.type,s);done()})}\n" +
+                  " else{Android.shareText((d&&(d.text||d.title))||'');done()}})};\n" +
+                  "var click=HTMLAnchorElement.prototype.click;\n" +
+                  "HTMLAnchorElement.prototype.click=function(){\n" +
+                  " var name=this.download,url=this.href;\n" +
+                  " if(name&&/^(blob|data):/.test(url)){fetch(url).then(function(r){return r.blob()}).then(function(b){b64(b,function(s){Android.saveFile(name,b.type||'application/octet-stream',s)})}).catch(function(){msg('Could not save the file.')});return}\n" +
+                  " click.call(this)};\n" +
+                  "window.printReceipt=function(){Android.printImage(document.getElementById('receiptCanvas').toDataURL('image/png').split(',')[1])};\n" +
+                  "})();\n" +
+                  "";
               private final ExecutorService io = Executors.newSingleThreadExecutor();
 
               @Override
@@ -166,7 +185,10 @@ jobs:
                   WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
-                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) { view.evaluateJavascript(SHIM, null); }
+                  });
                   webView.setWebChromeClient(new WebChromeClient());
                   webView.addJavascriptInterface(new Bridge(), "Android");
                   webView.loadUrl("file:///android_asset/index.html");
@@ -223,6 +245,56 @@ jobs:
                       i.setType("text/plain");
                       i.putExtra(Intent.EXTRA_TEXT, text);
                       startActivity(Intent.createChooser(i, "Share receipt"));
+                  }
+
+                  /* Pictures go to Pictures/CashDrawer, PDF and other files to Downloads/CashDrawer */
+                  private Uri store(String name, String mime, String b64) {
+                      if (Build.VERSION.SDK_INT < 29) return null;
+                      try {
+                          boolean picture = mime.startsWith("image/");
+                          ContentValues v = new ContentValues();
+                          v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                          v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                          v.put(MediaStore.MediaColumns.RELATIVE_PATH, (picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/CashDrawer");
+                          Uri uri = getContentResolver().insert(picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                          try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                              out.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+                          }
+                          return uri;
+                      } catch (Exception e) { return null; }
+                  }
+
+                  @JavascriptInterface
+                  public void saveFile(String name, String mime, String b64) {
+                      boolean ok = store(name, mime, b64) != null;
+                      js(ok ? (mime.startsWith("image/") ? "msg('Saved to Gallery.')" : "msg('Saved in Downloads, CashDrawer folder.')") : "msg('Could not save the file.')");
+                  }
+
+                  @JavascriptInterface
+                  public void shareFile(String name, String mime, String b64) {
+                      Uri uri = store(name, mime, b64);
+                      if (uri == null) { js("msg('Could not share the file.')"); return; }
+                      Intent i = new Intent(Intent.ACTION_SEND);
+                      i.setType(mime);
+                      i.putExtra(Intent.EXTRA_STREAM, uri);
+                      i.setClipData(android.content.ClipData.newRawUri(name, uri));
+                      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                      startActivity(Intent.createChooser(i, "Share"));
+                  }
+
+                  @JavascriptInterface
+                  public void printImage(final String b64) {
+                      runOnUiThread(new Runnable() { public void run() {
+                          printView = new WebView(MainActivity.this);
+                          printView.setWebViewClient(new WebViewClient() {
+                              @Override
+                              public void onPageFinished(WebView view, String url) {
+                                  android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                                  pm.print("Receipt", view.createPrintDocumentAdapter("receipt"), null);
+                              }
+                          });
+                          printView.loadDataWithBaseURL(null, "<img style='display:block;margin:auto;max-width:100%;max-height:96vh' src='data:image/png;base64," + b64 + "'>", "text/html", "UTF-8", null);
+                      } });
                   }
 
                   @JavascriptInterface
