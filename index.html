@@ -405,7 +405,7 @@ function buildDenomInputs(){document.getElementById('denomInputs').innerHTML='<d
 function calcEntry(){let t=0;DENOMS.forEach(d=>{let q=Math.max(0,parseInt((document.getElementById('q'+d)||{}).value)||0),a=q*d;t+=a;let el=document.getElementById('a'+d);if(el)el.value=a.toLocaleString('en-PK')});const m=document.getElementById('method').value;document.getElementById('entryTotal').textContent=money(byNotes()?t:Number(document.getElementById('payAmount').value)||0)}
 function saveEntry(){let date=document.getElementById('entryDate').value;if(!date){msg('Please select a date.');return}const method=document.getElementById('method').value,cash=method==='cash';const counted=byNotes();let notes={};if(counted)DENOMS.forEach(d=>notes[d]=Math.max(0,parseInt(document.getElementById('q'+d).value)||0));let amount=counted?totalNotes(notes):Number(document.getElementById('payAmount').value)||0;if(amount<=0){msg(counted?'Enter at least one note quantity.':'Enter the amount.');return}let party=formType==='in'?document.getElementById('party').value.trim():document.getElementById('purpose').value.trim();if(!party){msg('Please enter the customer or purpose.');return}const old=data.entries.find(x=>x.id===editingId);const bal=d=>(cash?balanceAt(d):chequeAt(d))-(old&&isCash(old)===cash&&(!d||old.date<=d)?(old.type==='in'?1:-1)*sumEntry(old):0);const current=Math.max(0,Math.min(bal(null),bal(date)));const save=()=>{const before=data.entries,entry={id:old?old.id:Date.now(),type:formType,date,party,method,amount:counted?undefined:amount,noNotes:cash&&!counted?true:undefined,description:document.getElementById('description').value.trim(),notes,created:old?old.created:new Date().toISOString()};const next=old?before.map(x=>x.id===old.id?entry:x):[...before,entry],short=shortNote(next);if(short){msg(short.loose?`Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.`:formType==='out'&&!old?`Not enough ${short.d} notes in the drawer. Available: ${short.have}`:`This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`);return}data.entries=next;if(!persist()){data.entries=before;return}editingId=null;go('dashboard')};if(formType==='out'&&amount>current){msg((cash?'Not enough cash in the drawer. Available cash: ':'Not enough cheque amount. Available cheques: ')+money(current));return}save()}
 function renderDashboard(){syncDenoms();const di=document.getElementById('dashDateInput');if(di&&!di.value)di.value=today();let t=(di&&di.value)||today(),dt=new Date(t+'T12:00:00'),list=entriesFor(t),cur=notesAt(),day=viewNotes(t);const dd=document.getElementById('dashDate');if(dd)dd.textContent=dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short'});const cashBal=balanceAt(),noteCash=totalNotes(day),noteCount=DENOMS.reduce((s,d)=>s+(Number(cur[d])||0),0);document.getElementById('currentBalance').textContent=money(cashBal);document.getElementById('currentSplit').textContent='Notes cash: '+money(totalNotes(cur));document.getElementById('currentNotes').textContent=noteCount.toLocaleString()+' notes in drawer';['in','out'].forEach(k=>{const id=k==='in'?'todayIn':'todayOut',c=sumType(list,k);document.getElementById(id).textContent=money(c);document.getElementById(id+'Split').textContent=''});document.getElementById('todayNotes').innerHTML=DENOMS.map(d=>`<tr><td>${d}</td><td>${Number(day[d])||0}</td><td>${money(d*(Number(day[d])||0)).replace('Rs. ','')}</td></tr>`).join('')+`<tr><th>Total Notes</th><th>${DENOMS.reduce((s,d)=>s+(Number(day[d])||0),0)}</th><th>${money(totalNotes(day))}</th></tr>`;let recent=[...data.entries.map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,4);document.getElementById('recent').innerHTML=recent.length?recent.map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No transactions saved yet.</div>'}
-function entryHTML(e){return `<div class="entry"><div class="row"><b>${e.type==='in'?'＋ Received':'− Paid'} · ${money(sumEntry(e))}</b><span class="tag ${e.type==='in'?'in':'outtag'}">${isCash(e)?(e.type==='in'?'CASH IN':'CASH OUT'):e.method.toUpperCase()}</span></div><p>${escapeHtml(e.date)} · ${escapeHtml(e.party)}</p>${e.noNotes?'<p>Amount only</p>':isCash(e)?`<p>${DENOMS.map(d=>`${d} × ${e.notes[d]||0}`).join('　')}</p>`:''}${e.description?`<p>${escapeHtml(e.description)}</p>`:''}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`}
+function entryHTML(e){return `<div class="entry"><div class="row"><b>${e.type==='in'?'＋ Received':'− Paid'} · ${money(sumEntry(e))}</b><span class="tag ${e.type==='in'?'in':'outtag'}">${isCash(e)?(e.type==='in'?'CASH IN':'CASH OUT'):e.method.toUpperCase()}</span></div><p>No. ${rcp(e.id)} · ${escapeHtml(dmy(e.date))} · ${escapeHtml(e.party)}</p>${e.noNotes?'<p>Amount only</p>':isCash(e)?`<p>${DENOMS.map(d=>`${d} × ${e.notes[d]||0}`).join('　')}</p>`:''}${e.description?`<p>${escapeHtml(e.description)}</p>`:''}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`}
 function renderHistory(){let date=document.getElementById('historyDate').value,query=document.getElementById('historySearch').value.toLowerCase();let arr=[...data.entries.filter(e=>(!date||e.date===date)&&(!query||[e.party,e.description,e.date].join(' ').toLowerCase().includes(query))).map(e=>({kind:'entry',date:e.date,id:e.id,item:e})),...(data.changes||[]).filter(c=>(!date||c.date===date)&&(!query||[c.description,c.date,c.giveDenom,c.receiveDenom].join(' ').toLowerCase().includes(query))).map(c=>({kind:'change',date:c.date,id:c.id,item:c}))].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);document.getElementById('historyCount').textContent=arr.length+' entries';document.getElementById('historyList').innerHTML=arr.length?arr.map(x=>x.kind==='change'?changeHTML(x.item):entryHTML(x.item)).join(''):'<div class="empty">No matching transactions.</div>'}
 function clearHistoryFilter(){document.getElementById('historyDate').value='';document.getElementById('historySearch').value='';renderHistory()}
 function viewEntry(id){let e=data.entries.find(x=>x.id===id);if(e)msg(`${isCash(e)?(e.type==='in'?'CASH RECEIVED':'CASH OUT'):e.method.toUpperCase()+' RECEIVED'}\nDate: ${e.date}\n${e.type==='in'?'Customer':'Paid to'}: ${e.party}\n${e.noNotes?'Amount only':isCash(e)?DENOMS.map(d=>`${d}: ${e.notes[d]||0} notes = ${money(d*(e.notes[d]||0))}`).join('\n'):''}\nTOTAL: ${money(sumEntry(e))}\nNote: ${e.description||'-'}`)}
@@ -468,7 +468,7 @@ function drawReceipt(opts){
  const bizName=biz.name||'Cash Drawer Manager';
  const isOut=opts.badge==='CASH OUT';
  const accent=isOut?'#c2410c':'#0f766e';
- const receiptNo='RCP-'+String(opts.id||Date.now()).slice(-6);
+ const receiptNo=rcp(opts.id||Date.now());
 
  const pad=24;
  const ix=pad,iw=W-pad*2;
@@ -552,7 +552,7 @@ function drawReceipt(opts){
 
  const metaRows=[
   ['RECEIPT NO.',receiptNo],
-  ['DATE',opts.date||'-'],
+  ['DATE',dmy(opts.date)||'-'],
   [String(opts.partyLabel||'PARTY').toUpperCase(),opts.party||'-']
  ];
  metaRows.forEach(([k,v],idx)=>{
@@ -681,7 +681,7 @@ function buildTextReceipt(opts,receiptNo,bizName){
   ...(contacts.length?[contacts.join(' | ')]:[]),
   '--------------------------------',
   (opts.badge||'RECEIPT')+' \u00B7 '+receiptNo,
-  'Date: '+(opts.date||'-'),
+  'Date: '+dmy(opts.date),
   (opts.partyLabel||'Party')+': '+(opts.party||'-'),
   ...(opts.rows&&opts.rows.length
    ? opts.rows.map(r=>`${r[0]} x ${r[1]} = ${r[2]}`)
@@ -1110,4 +1110,50 @@ document.documentElement.lang='ur';document.documentElement.dir='rtl';walk(docum
 new MutationObserver(list=>list.forEach(m=>{if(m.type==='characterData')walk(m.target);else m.addedNodes.forEach(walk)})).observe(document.body,{subtree:true,childList:true,characterData:true});
 }
 </script>
+<script>
+/* five additions: closing count, PIN lock, customer ledger, receipt numbers, change history */
+const dmy=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.split('-').reverse().join('/'):(d||'-');
+function numberEntries(){let n=Math.max(0,...data.entries.map(e=>e.no||0),data.lastNo||0);data.entries.filter(e=>!e.no).sort((a,b)=>a.id-b.id).forEach(e=>e.no=++n);data.lastNo=n}
+const rcp=id=>{const e=data.entries.find(x=>x.id===id);return e&&e.no?String(e.no).padStart(4,'0'):String(id).slice(-6)};
+let seen=data,snap=JSON.parse(JSON.stringify(data.entries));
+const savePlain=persist;
+persist=function(){numberEntries();const logBefore=(data.log||[]).slice();
+ if(seen===data){const now=new Map(data.entries.map(e=>[e.id,e]));snap.forEach(o=>{const e=now.get(o.id);if(!e||JSON.stringify(e)!==JSON.stringify(o))(data.log=data.log||[]).push({at:new Date().toISOString(),what:e?'Edited':'Deleted',old:o,amount:e?sumEntry(e):null})});if(data.log)data.log=data.log.slice(-200)}
+ const ok=savePlain();if(ok){seen=data;snap=JSON.parse(JSON.stringify(data.entries))}else data.log=logBefore;return ok};
+numberEntries();snap=JSON.parse(JSON.stringify(data.entries));
+function panel(title,html){const p=document.getElementById('xp');p.innerHTML=`<div class="card"><div class="row"><h2>${title}</h2><button class="btn light small" onclick="document.getElementById('xp').classList.add('hidden')">Back</button></div>${html}</div>`;p.classList.remove('hidden')}
+/* daily closing count */
+function openCount(){panel('Daily closing count',`<p>Count the real money in your drawer now.</p>${DENOMS.map(d=>`<label>${d} notes<input type="number" inputmode="numeric" min="0" id="k${d}" oninput="showDiff()"></label>`).join('')}<label>Other cash (without note details), Rs.<input type="number" inputmode="numeric" min="0" id="kOther" oninput="showDiff()"></label><h3 id="kResult"></h3><button class="btn" onclick="saveCount()">Save closing count</button>${(data.counts||[]).slice(-15).reverse().map(c=>`<p>${dmy(c.date)}: ${diffText(c.diff)}</p>`).join('')}`);showDiff()}
+const diffText=v=>v===0?'Matched ✓':(v<0?'Short ':'Extra ')+money(Math.abs(v));
+function counted(){const notes={};DENOMS.forEach(d=>notes[d]=Math.max(0,parseInt(document.getElementById('k'+d).value)||0));return{notes,total:totalNotes(notes)+(Number(document.getElementById('kOther').value)||0)}}
+function showDiff(){const c=counted(),app=notesAt(),lines=DENOMS.map(d=>{const v=c.notes[d]-(Number(app[d])||0);return v?`${d}: ${v>0?v+' extra':-v+' missing'}`:''}).filter(Boolean);document.getElementById('kResult').innerHTML=`App: ${money(balanceAt())}<br>You: ${money(c.total)}<br>${diffText(c.total-balanceAt())}<br><small>${lines.join('<br>')}</small>`}
+function saveCount(){const c=counted();ask(`Save this count? ${diffText(c.total-balanceAt())}`,()=>{const before=data.counts||[];data.counts=[...before,{date:today(),notes:c.notes,total:c.total,expected:balanceAt(),diff:c.total-balanceAt()}].slice(-400);if(!persist()){data.counts=before;return}openCount()})}
+/* customer ledger */
+let names=[];
+function openLedger(){names=[...new Set(data.entries.map(e=>e.party.trim()))].sort();panel('Customer ledger',names.map((n,i)=>`<button class="btn light xrow" onclick="showLedger(${i})">${escapeHtml(n)}</button>`).join('')||'<p>No entries yet.</p>')}
+function ledger(n){const l=data.entries.filter(e=>e.party.trim()===n).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id),sum=t=>l.filter(e=>e.type===t).reduce((s,e)=>s+sumEntry(e),0);return{lines:l.map(e=>`${dmy(e.date)}  No. ${rcp(e.id)}  ${e.type==='in'?'Received':'Paid'} ${money(sumEntry(e))}`),totals:[`Total received: ${money(sum('in'))}`,`Total paid: ${money(sum('out'))}`,`Net: ${money(sum('in')-sum('out'))}`]}}
+function showLedger(i){const x=ledger(names[i]);panel(escapeHtml(names[i]),`${x.lines.map(t=>`<p>${t}</p>`).join('')}<h3>${x.totals.join('<br>')}</h3><button class="btn" onclick="shareLedger(${i})">Share statement</button>`)}
+function shareLedger(i){const x=ledger(names[i]),text=[(data.business&&data.business.name)||'Cash Drawer Manager','Statement: '+names[i],...x.lines,...x.totals].join('\n');if(window.Android&&Android.shareText)Android.shareText(text);else if(navigator.share)navigator.share({text}).catch(()=>{});else msg(text)}
+/* change history */
+function openLog(){panel('Edited and deleted entries',(data.log||[]).slice().reverse().map(l=>`<p><b>${l.what}</b> ${new Date(l.at).toLocaleString('en-GB')}<br>No. ${String(l.old.no||'-').padStart(4,'0')} · ${dmy(l.old.date)} · ${escapeHtml(l.old.party)}<br>${l.old.type==='in'?'Received':'Paid'} ${money(sumEntry(l.old))}${l.amount===null?'':' → '+money(l.amount)}</p>`).join('')||'<p>Nothing edited or deleted yet.</p>')}
+/* PIN lock */
+const PK='cdm_pin',getPin=()=>{try{return localStorage.getItem(PK)}catch(e){return null}},code=p=>String([...'cdm'+p].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7));
+function lock(){if(!getPin())return;const l=document.getElementById('xlock');l.classList.remove('hidden');document.getElementById('xin').value=''}
+function unlock(){const i=document.getElementById('xin');if(code(i.value)===getPin()){document.getElementById('xlock').classList.add('hidden')}else if(i.value.length>=4){i.value='';i.placeholder='Wrong PIN'}}
+function openPin(){const has=!!getPin();panel('PIN lock',`<p>Write your PIN down. A forgotten PIN can only be cleared by reinstalling the app, then restoring a backup.</p>${has?'<label>Current PIN<input type="password" inputmode="numeric" maxlength="4" id="pOld"></label>':''}<label>New 4-digit PIN<input type="password" inputmode="numeric" maxlength="4" id="pNew"></label><label>Repeat new PIN<input type="password" inputmode="numeric" maxlength="4" id="pRep"></label><button class="btn" onclick="setPin()">Save PIN</button>${has?'<button class="btn light" onclick="setPin(true)">Turn PIN off</button>':''}`)}
+function setPin(off){const v=id=>(document.getElementById(id)||{}).value;if(getPin()&&code(v('pOld'))!==getPin()){msg('Current PIN is wrong.');return}if(!off&&(!/^\d{4}$/.test(v('pNew'))||v('pNew')!==v('pRep'))){msg('Enter the same 4 digits twice.');return}try{off?localStorage.removeItem(PK):localStorage.setItem(PK,code(v('pNew')))}catch(e){msg('Could not save the PIN.');return}document.getElementById('xp').classList.add('hidden');msg(off?'PIN turned off.':'PIN saved.')}
+document.querySelector('#settingsPage .ptitle').insertAdjacentHTML('afterend','<div class="card"><h3>Tools</h3>'+[['openCount','Daily closing count'],['openLedger','Customer ledger'],['openLog','Edit and delete history'],['openPin','PIN lock']].map(([f,t])=>`<button class="btn light xrow" onclick="${f}()">${t}</button>`).join('')+'</div>');
+document.body.insertAdjacentHTML('beforeend','<div id="xp" class="hidden"></div><div id="xlock" class="hidden"><h2>Enter PIN</h2><input id="xin" type="password" inputmode="numeric" maxlength="4" oninput="unlock()"></div>');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)lock()});
+lock();renderAll();
+</script>
+<style>
+#xp{position:fixed;inset:0;z-index:900;overflow:auto;background:#e9f8ef;padding:52px 12px 24px}
+#xp.hidden,#xlock.hidden{display:none}
+#xp input,#xlock input{width:100%}
+#xp .btn,.xrow{width:100%;margin-top:8px}
+#xp .row .btn{width:auto}
+#xlock{position:fixed;inset:0;z-index:2000;background:#17806b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px}
+#xlock input{max-width:200px;text-align:center;font-size:28px}
+</style>
 </body></html>
