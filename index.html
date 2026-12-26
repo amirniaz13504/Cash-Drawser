@@ -4189,9 +4189,13 @@ card.querySelector('.row span').remove();card.querySelector('p.muted').remove();
 card.querySelector('.actions').remove();
 grid.insertAdjacentHTML('beforebegin','<div id="rtabs"><button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="custom">Custom</button></div>');
 const summary=document.getElementById('rangeReportSummary'),preview=document.getElementById('rangeReportPreview');
-summary.insertAdjacentHTML('afterend','<div id="ract"><button class="btn" onclick="reportAsk(true)">Share</button><button class="btn light" onclick="reportAsk(false)">Save</button></div><div id="rask" class="hidden"><button class="btn light" onclick="reportGo(\'pdf\')">PDF</button><button class="btn light" onclick="reportGo(\'pic\')">Picture</button></div><h3>Closing Note Details</h3><table id="rnotes"></table><h3>Transactions</h3>');
+summary.insertAdjacentHTML('afterend','<div id="ract"><button id="rshare" class="btn on" aria-pressed="true" onclick="reportAsk(true)">Share</button><button id="rsave" class="btn light" aria-pressed="false" onclick="reportAsk(false)">Save</button></div><div id="rask" class="hidden"><button class="btn light" onclick="reportGo(\'pdf\')">PDF</button><button class="btn light" onclick="reportGo(\'pic\')">Picture</button></div><h3>Closing Note Details</h3><table id="rnotes"></table><h3>Transactions</h3>');
 let mode='today',sharing=true;
-window.reportAsk=v=>{sharing=v;document.getElementById('rask').classList.remove('hidden')};
+window.reportAsk=v=>{sharing=v;
+const share=document.getElementById('rshare'),save=document.getElementById('rsave');
+share.classList.toggle('on',v);share.classList.toggle('light',!v);share.setAttribute('aria-pressed',String(v));
+save.classList.toggle('on',!v);save.classList.toggle('light',v);save.setAttribute('aria-pressed',String(!v));
+document.getElementById('rask').classList.remove('hidden')};
 window.reportGo=k=>{document.getElementById('rask').classList.add('hidden');(k==='pdf'?exportReportPDF:exportReportImage)('range',sharing)};
 const draw0=renderRangeReportPreview;
 window.renderRangeReportPreview=renderRangeReportPreview=function(){draw0();const n=notesAt(to.value||null);
@@ -4208,6 +4212,8 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 #rtabs button{min-height:40px;border:1px solid #d5e5de;border-radius:10px;background:#fff;font:inherit;font-weight:700;color:#33433c}
 #rtabs button.on{background:#00955a;border-color:#00955a;color:#fff}
 #ract,#rask{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#ract .btn.on{background:var(--green);border-color:var(--green);color:#fff}
+#ract .btn.light{background:#f0f5f2;border-color:#dce6e0;color:#315b47}
 #rask.hidden{display:none}
 </style>
 </body>
