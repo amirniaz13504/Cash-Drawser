@@ -1,384 +1,116 @@
-name: Build Cash-Drawer Android APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [main, master]
-
-permissions:
-  contents: read
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          yes | "$SDKMANAGER" --licenses || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-          
-      - name: Create Android WebView project
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-        run: |
-          mkdir -p android/app/src/main/java/com/cashdrawer/app
-          mkdir -p android/app/src/main/res/drawable-nodpi
-          mkdir -p android/app/src/main/assets
-
-          # Copy the website into the app's offline assets.
-          rsync -a --exclude='.git' --exclude='.github' --exclude='android' ./ android/app/src/main/assets/
-
-          cat > android/settings.gradle <<'GRADLE'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = 'CashDrawer'
-          include ':app'
-          GRADLE
-
-          cat > android/build.gradle <<'GRADLE'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-          }
-          GRADLE
-
-          cat > android/gradle.properties <<'PROPS'
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          PROPS
-
-          cat > android/app/build.gradle <<'GRADLE'
-          plugins {
-              id 'com.android.application'
-          }
-
-          android {
-              namespace 'com.cashdrawer.app'
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.cashdrawer.app'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode ${{ github.run_number }}
-                  versionName '1.0'
-              }
-          }
-          GRADLE
-
-          # Same signing key every time, so updates install over the old app.
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > android/app/fixed.keystore
-            cat >> android/app/build.gradle <<'GRADLE'
-          android.signingConfigs.debug.storeFile = file('fixed.keystore')
-          android.signingConfigs.debug.storePassword = 'android'
-          android.signingConfigs.debug.keyAlias = 'cashdrawer'
-          android.signingConfigs.debug.keyPassword = 'android'
-          GRADLE
-          else
-            echo "::error::Add the KEYSTORE_B64 secret first (Settings > Secrets and variables > Actions)."
-            exit 1
-          fi
-
-          cat > android/app/src/main/AndroidManifest.xml <<'XML'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application
-                  android:allowBackup="true"
-                  android:label="Cash-Drawer"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  >
-                  <activity
-                      android:name=".MainActivity"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          XML
-
-          cat > android/app/src/main/java/com/cashdrawer/app/MainActivity.java <<'JAVA'
-          package com.cashdrawer.app;
-
-          import android.app.Activity;
-          import android.content.ContentUris;
-          import android.content.ContentValues;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.database.Cursor;
-          import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Environment;
-          import android.provider.MediaStore;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import java.io.ByteArrayOutputStream;
-          import java.io.File;
-          import java.io.FileOutputStream;
-          import java.io.InputStream;
-          import java.io.OutputStream;
-          import java.text.SimpleDateFormat;
-          import java.util.Date;
-          import java.util.Locale;
-          import java.util.concurrent.ExecutorService;
-          import java.util.concurrent.Executors;
-          import org.json.JSONObject;
-
-          public class MainActivity extends Activity {
-              private static final int LINK_DRIVE = 1, RESTORE = 2;
-              private WebView webView;
-              private WebView printView;
-              /* makes the page's Share, Save and Print buttons work inside the app */
-              private static final String SHIM =
-                  "(function(){\n" +
-                  "if(window.__shim)return;window.__shim=1;\n" +
-                  "function b64(blob,cb){var r=new FileReader();r.onload=function(){cb(String(r.result).split(',')[1])};r.readAsDataURL(blob)}\n" +
-                  "navigator.canShare=function(){return true};\n" +
-                  "navigator.share=function(d){return new Promise(function(done){\n" +
-                  " var f=d&&d.files&&d.files[0];\n" +
-                  " if(f){b64(f,function(s){Android.shareFile(f.name,f.type,s);done()})}\n" +
-                  " else{Android.shareText((d&&(d.text||d.title))||'');done()}})};\n" +
-                  "var click=HTMLAnchorElement.prototype.click;\n" +
-                  "HTMLAnchorElement.prototype.click=function(){\n" +
-                  " var name=this.download,url=this.href;\n" +
-                  " if(name&&/^(blob|data):/.test(url)){fetch(url).then(function(r){return r.blob()}).then(function(b){b64(b,function(s){Android.saveFile(name,b.type||'application/octet-stream',s)})}).catch(function(){msg('Could not save the file.')});return}\n" +
-                  " click.call(this)};\n" +
-                  "window.printReceipt=function(){Android.printImage(document.getElementById('receiptCanvas').toDataURL('image/png').split(',')[1])};\n" +
-                  "})();\n" +
-                  "";
-              private final ExecutorService io = Executors.newSingleThreadExecutor();
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  webView = new WebView(this);
-                  setContentView(webView);
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  webView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public void onPageFinished(WebView view, String url) { view.evaluateJavascript(SHIM, null); }
-                  });
-                  webView.setWebChromeClient(new WebChromeClient());
-                  webView.addJavascriptInterface(new Bridge(), "Android");
-                  webView.loadUrl("file:///android_asset/index.html");
-              }
-
-              private SharedPreferences prefs() { return getSharedPreferences("backup", MODE_PRIVATE); }
-
-              private void js(final String code) {
-                  runOnUiThread(new Runnable() { public void run() { webView.evaluateJavascript(code, null); } });
-              }
-
-              private void write(Uri uri, String text) throws Exception {
-                  try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                      out.write(text.getBytes("UTF-8"));
-                  }
-              }
-
-              /* One file per day, so an earlier day's copy is never overwritten. */
-              private boolean saveToPhone(String json) {
-                  String name = "cash-drawer-backup-" + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()) + ".json";
-                  try {
-                      if (Build.VERSION.SDK_INT < 29) {
-                          File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                          try (FileOutputStream out = new FileOutputStream(new File(dir, name))) { out.write(json.getBytes("UTF-8")); }
-                          return true;
-                      }
-                      String saved = prefs().getString(name, null);
-                      if (saved != null) {
-                          try { write(Uri.parse(saved), json); return true; } catch (Exception gone) { /* file was removed: make a new one */ }
-                      }
-                      ContentValues v = new ContentValues();
-                      v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                      v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-                      v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CashDrawer");
-                      Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                      write(uri, json);
-                      prefs().edit().putString(name, uri.toString()).apply();
-                      return true;
-                  } catch (Exception e) { return false; }
-              }
-
-              /* "off" = not linked, "ok" = written, "fail" = could not write. */
-              private String saveToDrive(String json) {
-                  String uri = prefs().getString("drive", null);
-                  if (uri == null) return "off";
-                  try { write(Uri.parse(uri), json); return "ok"; } catch (Exception e) { return "fail"; }
-              }
-
-              private class Bridge {
-                  /* Send SMS button: open the phone's share menu with the receipt text */
-                  @JavascriptInterface
-                  public void shareText(String text) {
-                      Intent i = new Intent(Intent.ACTION_SEND);
-                      i.setType("text/plain");
-                      i.putExtra(Intent.EXTRA_TEXT, text);
-                      startActivity(Intent.createChooser(i, "Share receipt"));
-                  }
-
-                  /* Pictures go to Pictures/CashDrawer, PDF and other files to Downloads/CashDrawer */
-                  private Uri store(String name, String mime, String b64) {
-                      if (Build.VERSION.SDK_INT < 29) return null;
-                      try {
-                          boolean picture = mime.startsWith("image/");
-                          ContentValues v = new ContentValues();
-                          v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                          v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                          v.put(MediaStore.MediaColumns.RELATIVE_PATH, (picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS) + "/CashDrawer");
-                          Uri uri = getContentResolver().insert(picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI : MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                          try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                              out.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
-                          }
-                          return uri;
-                      } catch (Exception e) { return null; }
-                  }
-
-                  @JavascriptInterface
-                  public void saveFile(String name, String mime, String b64) {
-                      boolean ok = store(name, mime, b64) != null;
-                      js(ok ? (mime.startsWith("image/") ? "msg('Saved to Gallery.')" : "msg('Saved in Downloads, CashDrawer folder.')") : "msg('Could not save the file.')");
-                  }
-
-                  @JavascriptInterface
-                  public void shareFile(String name, String mime, String b64) {
-                      Uri uri = store(name, mime, b64);
-                      if (uri == null) { js("msg('Could not share the file.')"); return; }
-                      Intent i = new Intent(Intent.ACTION_SEND);
-                      i.setType(mime);
-                      i.putExtra(Intent.EXTRA_STREAM, uri);
-                      i.setClipData(android.content.ClipData.newRawUri(name, uri));
-                      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                      startActivity(Intent.createChooser(i, "Share"));
-                  }
-
-                  @JavascriptInterface
-                  public void printImage(final String b64) {
-                      runOnUiThread(new Runnable() { public void run() {
-                          printView = new WebView(MainActivity.this);
-                          printView.setWebViewClient(new WebViewClient() {
-                              @Override
-                              public void onPageFinished(WebView view, String url) {
-                                  android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
-                                  pm.print("Receipt", view.createPrintDocumentAdapter("receipt"), null);
-                              }
-                          });
-                          printView.loadDataWithBaseURL(null, "<img style='display:block;margin:auto;max-width:100%;max-height:96vh' src='data:image/png;base64," + b64 + "'>", "text/html", "UTF-8", null);
-                      } });
-                  }
-
-                  @JavascriptInterface
-                  public void backup(final String json) {
-                      io.execute(new Runnable() { public void run() {
-                          boolean phone = saveToPhone(json);
-                          js("onBackup(" + phone + ",'" + saveToDrive(json) + "')");
-                      } });
-                  }
-
-                  @JavascriptInterface
-                  public boolean driveLinked() { return prefs().getString("drive", null) != null; }
-
-                  @JavascriptInterface
-                  public void linkDrive() {
-                      Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                      i.addCategory(Intent.CATEGORY_OPENABLE);
-                      i.setType("application/json");
-                      i.putExtra(Intent.EXTRA_TITLE, "cash-drawer-drive-backup.json");
-                      startActivityForResult(i, LINK_DRIVE);
-                  }
-
-                  @JavascriptInterface
-                  public void restore() {
-                      Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                      i.addCategory(Intent.CATEGORY_OPENABLE);
-                      i.setType("*/*");
-                      startActivityForResult(i, RESTORE);
-                  }
-              }
-
-              @Override
-              protected void onActivityResult(int request, int result, Intent data) {
-                  if (result != RESULT_OK || data == null || data.getData() == null) return;
-                  final Uri uri = data.getData();
-                  if (request == LINK_DRIVE) {
-                      try {
-                          getContentResolver().takePersistableUriPermission(uri,
-                                  Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                          prefs().edit().putString("drive", uri.toString()).apply();
-                          js("onDriveLinked()");
-                      } catch (Exception e) {
-                          js("msg('This location cannot be used for automatic backup.')");
-                      }
-                  } else if (request == RESTORE) {
-                      io.execute(new Runnable() { public void run() {
-                          try (InputStream in = getContentResolver().openInputStream(uri)) {
-                              ByteArrayOutputStream out = new ByteArrayOutputStream();
-                              byte[] buf = new byte[8192];
-                              for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                              js("restoreText(" + JSONObject.quote(out.toString("UTF-8")) + ")");
-                          } catch (Exception e) {
-                              js("msg('Could not read that file.')");
-                          }
-                      } });
-                  }
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) webView.goBack();
-                  else super.onBackPressed();
-              }
-          }
-          JAVA
-
-          # Include the supplied logo as an Android drawable when present.
-          if [ -f logo.png ]; then
-            cp logo.png android/app/src/main/res/drawable-nodpi/logo.png
-            sed -i 's#<application#<application android:icon="@drawable/logo"#' android/app/src/main/AndroidManifest.xml
-          fi
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build debug APK
-        working-directory: android
-        run: gradle --no-daemon assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cash-Drawer-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#176b45">
+<title>Cash Drawer Manager</title>
+<style>
+:root{--green:#176b45;--green2:#e9f5ee;--red:#b42318;--red2:#fff0ee;--bg:#f4f6f5;--card:#fff;--ink:#17211b;--muted:#718078;--line:#e5ebe7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:12;background:var(--green);color:white;padding:16px 17px 18px;border-radius:0 0 20px 20px}
+.brand{display:flex;align-items:center;gap:12px}.app-logo{width:50px;height:50px;flex:0 0 50px;display:block;filter:drop-shadow(0 3px 5px #07351f55)}
+header h1{font-size:21px;margin:0 0 3px;line-height:1.2}header small{opacity:.9}
+main{max-width:650px;margin:auto;padding:14px 13px 90px}
+.card{background:var(--card);border-radius:15px;padding:15px;margin:0 0 13px;box-shadow:0 2px 9px #10251a0b}
+.balance{background:var(--green2);color:#155b38;padding:17px;border-radius:14px;margin-top:15px}
+.balance .label{font-size:12px;font-weight:700;letter-spacing:.4px}.balance strong{display:block;font-size:29px;margin:5px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.stat{background:#f5f7f6;border-radius:12px;padding:13px}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:18px;margin-top:5px}
+h2{font-size:17px;margin:0 0 12px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:10px 5px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-size:12px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btn{border:0;border-radius:11px;padding:13px 12px;font-weight:700;font-size:14px;cursor:pointer;background:var(--green);color:white}.btn.out{background:var(--red)}.btn.light{background:#edf2ef;color:#26382e}.btn.small{padding:8px 10px;font-size:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 3px max(8px,env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:#66736b;font-size:11px;font-weight:600;padding:5px 7px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button.active{color:var(--green)}nav .ico{font-size:19px}
+input,select,textarea{width:100%;border:1px solid #d9e2dc;border-radius:9px;padding:11px;font:inherit;background:white;color:var(--ink);margin-top:5px}
+label{display:block;font-size:13px;font-weight:650;margin:12px 0 0}
+textarea{min-height:72px;resize:vertical}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.denomrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px}.denomrow label{margin:0}.totalbox{background:#f2f6f3;border-radius:10px;padding:12px;margin:14px 0;font-weight:700}
+.entry{border:1px solid var(--line);border-radius:11px;padding:12px;margin:9px 0}.entry p{margin:5px 0;color:var(--muted);font-size:13px}.tag{font-size:11px;font-weight:700;padding:4px 7px;border-radius:20px}.in{background:var(--green2);color:var(--green)}.outtag{background:var(--red2);color:var(--red)}
+.hidden{display:none!important}.muted{color:var(--muted)}.empty{text-align:center;color:var(--muted);padding:25px 8px}
+@media(min-width:560px){main{padding-top:20px}.card{padding:18px}}
+header{padding-top:max(40px,env(safe-area-inset-top))}
+#dlg{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:24px;z-index:20}
+#dlg .card{width:100%;max-width:360px;margin:0;white-space:pre-line}
+/* logo theme: green, teal, gold */
+body{background:#e9f8ef}
+header{position:sticky;top:0;z-index:12;background:linear-gradient(160deg,#1f9d5c,#17806b);border-bottom:4px solid #e8c25a;box-shadow:0 4px 14px #0b3d2c33}
+.card{border:1.5px solid #ecd48a}
+.balance{background:linear-gradient(160deg,#1f9d5c,#146c5f);border:3px solid #e8c25a;color:#fff}
+.balance *{color:#fff!important}
+.balance .label{color:#ffe9a3!important}
+.stat{background:#e6f6ee;border:1px solid #ecd48a}
+.btn:not(.light):not(.out){background:linear-gradient(160deg,#1f9d5c,#17806b)}
+nav{border-top:3px solid #e8c25a}
+nav button.active{color:#17806b}
+th{color:#146c5f}
+/* one-screen entry form */
+body.compact header{display:none}
+body.compact main{padding-top:36px}
+#formPage .card{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;padding:12px;margin-top:0}
+#formPage .card>*{grid-column:1/-1;min-width:0}
+#formPage .card>label:first-of-type{grid-column:1;grid-row:2}
+#formPage #methodLabel{grid-column:2;grid-row:2}
+#formPage h2{margin:0;font-size:18px}
+#formPage label{margin:6px 0 0;font-size:12px}
+#formPage input,#formPage select,#formPage textarea{height:38px;min-height:0;padding:6px 10px;margin-top:2px;width:100%}
+#formPage textarea{resize:none}
+.nrow{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;align-items:center;margin-top:6px}
+.nrow input{margin-top:0!important}
+.nhead{font-size:12px;font-weight:700;margin-top:10px}
+#formPage .totalbox{margin:8px 0;padding:8px 12px}
+#formPage .card>.btn{padding:11px;margin:0}
+/* red Cash Out form */
+body.compact.outform{background:#fdeeee}
+body.outform #formPage .card{border:2px solid #b42318}
+body.outform #formTitle,body.outform .nhead,body.outform #entryTotal{color:#b42318}
+body.outform #formPage .totalbox{background:#fde4e2}
+body.outform #formPage .btn[onclick^=saveEntry]{background:#b42318}
+/* settings screen */
+.ptitle{margin:0 2px 10px;font-size:22px}
+#settingsPage .card{padding:14px;margin:0 0 10px;border:1px solid #d5e8dd}
+#settingsPage h3{margin:0 0 10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#146c5f}
+#settingsPage .hint{margin:-6px 0 8px;font-size:12px;color:#6b7a73}
+#settingsPage label{margin:0;font-size:12px}
+#settingsPage select{height:40px;width:100%}
+#settingsPage input{height:40px;min-height:0;padding:6px 10px;width:100%;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#e6f6ee;border:1px solid #bfe0cd;border-radius:20px;padding:4px 6px 4px 14px;font-weight:700}
+.chip button{border:0;background:#fff;border-radius:50%;width:26px;height:26px;font-size:16px;color:#6b7a73}
+.inline{display:flex;gap:8px;margin-top:10px}
+.inline input{margin:0!important}
+.inline .btn{width:auto;padding:0 22px}
+#settingsPage .wide{width:100%;margin-top:12px;padding:11px}
+.item{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid #e8eeea;padding:12px 2px;font:inherit;font-weight:600;color:#17221d;text-align:left}
+.danger{width:100%;background:#fff;color:#b42318;border:1.5px solid #e6b0ab;border-radius:12px;padding:12px;font:inherit;font-weight:700;margin-bottom:12px}
+/* coloured strip behind the phone's status bar */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:44px;background:#1f9d5c;z-index:15}
+body.compact.outform::before{background:#b42318}
+body.compact main{padding-top:54px}
+header{padding-top:52px;padding-bottom:14px}
+[dir=rtl] th,[dir=rtl] .item{text-align:right}
+[dir=rtl] th:not(:first-child),[dir=rtl] td:not(:first-child){text-align:left}
+#settingsPage select{height:52px!important;padding:0 12px!important;line-height:normal}
+/* Urdu letters are taller: keep them inside the boxes */
+[dir=rtl] select,[dir=rtl] #formPage select,[dir=rtl] #settingsPage select{height:52px!important;padding:0 12px!important;line-height:normal}
+[dir=rtl] input[type=text],[dir=rtl] input:not([type]),[dir=rtl] input[type=number],[dir=rtl] textarea{padding-top:2px!important;padding-bottom:2px!important}
+.inline .btn{white-space:nowrap}
+[dir=rtl] #historyPage input{min-height:46px}
+.seg{display:flex;flex-direction:column;gap:8px}
+.seg button{width:100%;min-height:48px;height:auto;padding:10px 12px;border:1.5px solid #cfe3d8;border-radius:12px;background:#fff;color:#17221d;font:inherit;font-weight:700;line-height:1.8;white-space:normal}
+.seg button.on{background:#17806b;border-color:#17806b;color:#fff}
+.seg button.on::after{content:" ✓"}
+#formPage .card>label:first-of-type{grid-column:1/-1!important}
+#dashDateInput{width:auto;height:36px;margin:0;padding:4px 8px;font-size:13px;font-weight:700;color:#146c5f;border:1.5px solid #e8c25a;border-radius:10px;background:#fff}
+#receiptDlg{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+#receiptDlg .card{width:100%;max-width:390px;margin:0;max-height:92vh;overflow:auto;padding:14px}
+#receiptCanvas{width:100%;height:auto;border-radius:12px;border:1px solid #d5e8dd;display:block;margin:8px 0 12px}
+#receiptActions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+/* pop-ups always in front of the receipt window */
+#dlg{z-index:1000!important}
+</style>
+ 
+</head>
+<body>
+<header><div class="brand">
+<img class="app-logo" alt="Cash Drawer logo" style="object-fit:cover;border-radius:18px" src="data:image/jpeg;base64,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
