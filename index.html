@@ -4153,5 +4153,62 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
     </script>
 
 <div class="entry-picker-backdrop" id="entryPickerBackdrop" onclick="if(event.target===this)closeEntryPicker()"><div class="entry-picker" role="dialog" aria-modal="true"><div class="entry-picker-top"><strong id="entryPickerTitle">Select date</strong><button type="button" onclick="closeEntryPicker()">×</button></div><div id="entryCalendar"><div class="picker-month"><button type="button" onclick="shiftEntryMonth(-1)">‹</button><b id="entryPickerMonth"></b><button type="button" onclick="shiftEntryMonth(1)">›</button></div><div class="picker-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="picker-days" id="entryPickerDays"></div></div><div id="entryTimePanel" class="hidden"><div class="clock-picker"><div class="clock-readout"><button type="button" id="clockHourValue" class="active" onclick="clockStage='hour';drawClockFace()">06</button><span class="clock-colon">:</span><button type="button" id="clockMinuteValue" onclick="clockStage='minute';drawClockFace()">00</button></div><div class="clock-face" id="entryClockFace" aria-label="Analog time selection"></div><div class="clock-bottom"><button type="button" id="clockAmValue" onclick="setClockPeriod('AM')">AM</button><button type="button" id="clockPmValue" onclick="setClockPeriod('PM')">PM</button></div><p class="clock-hint" id="clockHint">Select hour</p></div></div><div class="picker-actions"><button type="button" onclick="closeEntryPicker()">Cancel</button><button type="button" class="primary" onclick="confirmEntryPicker()">Done</button></div></div></div>
-  </body>
+  <script>
+/* Settings: grouped, one section open at a time */
+(function(){
+const page=document.getElementById('settingsPage');
+const card=sel=>{const e=page.querySelector(sel);return e&&e.closest('.card')};
+const groups=[['Business',[card('#bizName')]],['Cash setup',[card('#denomList'),card('#openingDenoms'),card('#scope')]],['App',[card('#lang'),card('[onclick^="openPin"]')]],['Data',[card('#backupStatus')]]];
+let last=page.querySelector('.ptitle')||page.firstElementChild;
+groups.forEach(([name,cards])=>{
+ const label=document.createElement('div');label.className='sgroup';label.textContent=name;last.after(label);last=label;
+ cards.filter(Boolean).forEach(c=>{const h=c.querySelector('h3,h2');if(!h)return;
+  const d=document.createElement('details');d.className='card sec';const sum=document.createElement('summary');sum.textContent=h.textContent;h.remove();
+  d.append(sum,...c.childNodes);c.remove();last.after(d);last=d;
+  d.addEventListener('toggle',()=>{if(d.open)page.querySelectorAll('details.sec[open]').forEach(o=>{if(o!==d)o.open=false})})})});
+const del=page.querySelector('.danger');if(del)page.append(del);
+})();
+</script>
+<style>
+.sgroup{margin:14px 4px 6px;font-size:12px;font-weight:700;color:#66756e;text-transform:uppercase;letter-spacing:.06em}
+#settingsPage details.sec{padding:0 14px!important;margin:0 0 8px!important}
+#settingsPage details.sec[open]{padding-bottom:14px!important}
+details.sec summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:52px;font-weight:700;cursor:pointer}
+details.sec summary::-webkit-details-marker{display:none}
+details.sec summary::after{content:"›";font-size:22px;color:#00955a;transition:transform .15s}
+details.sec[open] summary::after{transform:rotate(90deg)}
+</style>
+<script>
+/* one Report screen: Today / Yesterday / Custom, then Share or Save */
+(function(){
+const card=document.getElementById('reportGeneratorCard'),daily=document.getElementById('dailyReportCard'),from=document.getElementById('repFromDate'),to=document.getElementById('repToDate'),grid=from.closest('.formgrid');
+document.getElementById('reportModeBar').closest('.card').style.display='none';
+daily.style.display='none';
+card.querySelector('h2').textContent='Report';
+card.querySelector('.row span').remove();card.querySelector('p.muted').remove();
+card.querySelector('.actions').remove();
+grid.insertAdjacentHTML('beforebegin','<div id="rtabs"><button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="custom">Custom</button></div>');
+const summary=document.getElementById('rangeReportSummary'),preview=document.getElementById('rangeReportPreview');
+summary.insertAdjacentHTML('afterend','<div id="ract"><button class="btn" onclick="reportAsk(true)">Share</button><button class="btn light" onclick="reportAsk(false)">Save</button></div><div id="rask" class="hidden"><button class="btn light" onclick="reportGo(\'pdf\')">PDF</button><button class="btn light" onclick="reportGo(\'pic\')">Picture</button></div><h3>Closing Note Details</h3><table id="rnotes"></table><h3>Transactions</h3>');
+let mode='today',sharing=true;
+window.reportAsk=v=>{sharing=v;document.getElementById('rask').classList.remove('hidden')};
+window.reportGo=k=>{document.getElementById('rask').classList.add('hidden');(k==='pdf'?exportReportPDF:exportReportImage)('range',sharing)};
+const draw0=renderRangeReportPreview;
+window.renderRangeReportPreview=renderRangeReportPreview=function(){draw0();const n=notesAt(to.value||null);
+document.getElementById('rnotes').innerHTML='<thead><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr></thead><tbody>'+DENOMS.map(d=>`<tr><td>${d}</td><td>${n[d]||0}</td><td>${money(d*(n[d]||0))}</td></tr>`).join('')+'</tbody>';
+preview.querySelectorAll('tbody tr td:first-child').forEach(t=>t.textContent=dmy(t.textContent.trim()))};
+function pick(m){mode=m;const d=today();if(m!=='custom'){from.value=to.value=m==='today'?d:previousDate(d)}grid.style.display=m==='custom'?'':'none';
+document.querySelectorAll('#rtabs button').forEach(b=>b.classList.toggle('on',b.dataset.r===m));document.getElementById('rask').classList.add('hidden');renderRangeReportPreview()}
+document.querySelectorAll('#rtabs button').forEach(b=>b.onclick=()=>pick(b.dataset.r));
+const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card.classList.remove('hidden');daily.classList.add('hidden');pick(mode)}};
+})();
+</script>
+<style>
+#rtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+#rtabs button{min-height:40px;border:1px solid #d5e5de;border-radius:10px;background:#fff;font:inherit;font-weight:700;color:#33433c}
+#rtabs button.on{background:#00955a;border-color:#00955a;color:#fff}
+#ract,#rask{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#rask.hidden{display:none}
+</style>
+</body>
 </html>
