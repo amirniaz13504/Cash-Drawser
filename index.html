@@ -4289,6 +4289,8 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 #mItems input{min-width:0}
 .sug{max-height:180px;overflow:auto;background:#fff;border:1px solid #cddbd5;border-radius:10px}
 .sug div{padding:11px;border-bottom:1px solid #eef3f1;color:#17221d}
+#fpRow{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+#fpRow input{width:24px;height:24px;min-height:0;margin:0}
 #fpBtn{margin-top:22px;border:0;background:transparent;color:#17806b;font-weight:700;font-size:15px;flex:none}
 </style>
 <script>
@@ -4404,13 +4406,35 @@ function onBiometric(ok) {
 }
 (function () {
   const lock = document.getElementById("xlock");
-  if (!lock || !window.Android || !Android.canBiometric || !Android.canBiometric()) return;
-  const b = document.createElement("button");
-  b.id = "fpBtn";
-  b.textContent = "Use fingerprint";
-  b.onclick = () => Android.biometric();
-  lock.append(b);
-  if (!lock.classList.contains("hidden")) Android.biometric();
+  if (!lock) return;
+  const FP = "cdm_fp";
+  const able = () => !!(window.Android && Android.canBiometric && Android.canBiometric());
+  const on = () => { try { return localStorage.getItem(FP) === "1"; } catch (e) { return false; } };
+  const btn = document.createElement("button");
+  btn.id = "fpBtn";
+  btn.textContent = "Use fingerprint";
+  btn.onclick = () => Android.biometric();
+  lock.append(btn);
+  const ready = () => on() && able() && !!getPin();
+  const ask = () => {
+    btn.classList.toggle("hidden", !ready());
+    setTimeout(() => {
+      if (!document.hidden && ready() && !lock.classList.contains("hidden")) Android.biometric();
+    }, 400);
+  };
+  document.querySelector('#settingsPage [onclick="openPin()"]').insertAdjacentHTML("afterend",
+    '<label id="fpRow">Fingerprint unlock <input type="checkbox" id="fpToggle"></label>');
+  const box = document.getElementById("fpToggle");
+  box.checked = on();
+  box.onchange = () => {
+    let problem = "";
+    if (box.checked && !getPin()) problem = "Set a PIN first.";
+    else if (box.checked && !able()) problem = "Fingerprint is not available. Install the new app and add a fingerprint in phone settings.";
+    if (problem) { box.checked = false; msg(problem); return; }
+    try { localStorage.setItem(FP, box.checked ? "1" : "0"); } catch (e) { box.checked = on(); }
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ask(); });
+  ask();
 })();
 </script>
 <div id="memo" class="hidden">
