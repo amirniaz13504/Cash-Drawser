@@ -5172,5 +5172,90 @@ document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest('#mMenu, [aria-label="More"]')) mMenu.classList.add("hidden");
 }, true);
 </script>
+
+<style id="cash-drawer-notes-theme-match">
+/* Match Notes with the main Cash Drawer Manager theme */
+#memo:not(.hidden){background:var(--bg)!important;color:var(--ink)!important}
+#mList{background:var(--bg)!important;color:var(--ink)!important}
+#mHead h2{color:var(--ink)!important}
+#mHead button{color:var(--green)!important;border-radius:10px}
+#mSearch input{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:10px;color:var(--ink)!important}
+#mSearch button{background:#edf2ef!important;color:var(--green)!important;border:1px solid var(--line)!important;border-radius:10px}
+#mFolders button{background:#edf2ef!important;color:#26382e!important;border:1px solid var(--line)!important;border-radius:11px}
+#mFolders button.on{background:var(--green2)!important;color:var(--green)!important;border:1px solid #cfe4d7!important;font-weight:750}
+#mCards div{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:13px;box-shadow:0 2px 9px #10251a0b}
+#mCards p,#mCards small{color:var(--muted)!important}
+#mAdd{background:var(--green)!important;color:#fff!important;box-shadow:0 3px 10px #10251a22}
+#mToday{background:var(--green2)!important;color:var(--green)!important;border:1px solid #d6e9dd!important;box-shadow:0 2px 8px #10251a12}
+#mTag:not(.hidden){background:var(--green2)!important;color:var(--green)!important;border:1px solid #d6e9dd}
+#mEdit:not(.hidden){background:var(--card)!important;color:var(--ink)!important}
+body.noting #memo{background:var(--card)!important}
+#mTop button{color:var(--green)!important;border-radius:9px}
+#mMenu:not(.hidden),#mSheet>div{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line);box-shadow:0 6px 24px #10251a20}
+#mMenu button,#mSheet button{color:var(--ink)!important}
+#memo #nTitle{color:var(--ink)!important}
+#memo #nFolder{color:var(--green)!important}
+#memo #nBody,#memo #tView{background:var(--card)!important;color:var(--ink)!important}
+#mTools button{color:var(--green)!important;border-radius:9px}
+#mTools button:active,#mTools button:focus-visible{background:var(--green2)!important}
+#tSum{color:var(--green)!important}
+#tView .num{background:var(--green2)!important}
+#tView .pick{background:var(--green)!important;color:#fff!important}
+#mSheet:not(.hidden){background:#10251a66!important}
+
+/* Notes controls: align button language with the rest of Cash Drawer Manager */
+#memo button, #memo input, #memo select { font-family: inherit; }
+#mHead, #mSearch { display:flex; align-items:center; gap:9px; }
+#mHead { min-height:48px; }
+#mHead h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.2px; }
+#mHead button, #mSearch button, #mTop button {
+  min-width:40px; min-height:40px; padding:0 11px; border:1px solid var(--line)!important;
+  border-radius:11px!important; background:var(--card)!important; color:var(--green)!important;
+  font-size:17px; font-weight:750; box-shadow:0 2px 6px rgba(17,55,34,.06);
+}
+#mSearch { margin:8px 0 2px; }
+#mSearch input { min-width:0; min-height:44px; padding:0 13px; font-size:14px; }
+#mFolders { gap:7px; padding:11px 0 13px; }
+#mFolders button {
+  min-height:36px; padding:0 13px; border-radius:10px!important; font-size:12px;
+  font-weight:700; white-space:nowrap; box-shadow:none;
+}
+#mFolders button.on { box-shadow:inset 0 0 0 1px var(--green)!important; }
+#mCards { gap:11px; }
+#mCards div { min-height:92px; padding:13px; border-radius:12px!important; }
+#mCards b { font-size:14px; font-weight:800; }
+#mCards p { line-height:1.55; }
+#mToday { right:20px; bottom:166px; min-height:38px; padding:0 14px; border-radius:10px!important;
+  font-size:12px; font-weight:800; box-shadow:0 2px 7px rgba(17,55,34,.10)!important; }
+#mAdd { width:52px; height:52px; right:20px; bottom:98px; border-radius:15px!important;
+  font-size:29px; font-weight:500; }
+#mTop { display:flex; align-items:center; gap:6px; min-height:48px; }
+#mTop span { flex:1; }
+#mTop button { min-width:38px; min-height:38px; padding:0 8px; font-size:16px; }
+#mMenu { border-radius:13px; padding:7px; }
+#mMenu button, #mSheet button {
+  min-height:42px; padding:10px 12px; border-radius:9px; font-size:13px;
+  font-weight:650; text-align:left;
+}
+#mMenu button:active, #mSheet button:active { background:var(--green2)!important; }
+#memo #nTitle { min-height:44px; padding:7px 2px; border:0; border-bottom:1px solid var(--line); background:transparent; font-size:19px; font-weight:750; }
+#memo .mmeta { min-height:38px; }
+#memo .mmeta select { min-height:34px; padding:0 9px; border:1px solid var(--line); border-radius:9px; background:var(--card); font-size:12px; }
+#memo #nBody, #memo #tView { border:1px solid var(--line); border-radius:11px!important; line-height:1.8; padding:16px 16px 60px!important; box-sizing:border-box; }
+#mTools { gap:5px; padding:8px 0 max(8px, env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); }
+#mTools button {
+  min-width:40px; min-height:39px; padding:0 11px; border:1px solid var(--line)!important;
+  border-radius:9px!important; background:var(--bg)!important; color:var(--ink)!important;
+  font-size:13px; font-weight:700;
+}
+#mTools .tmain { display:flex; gap:5px; }
+#mTools .tmore { display:flex; gap:5px; flex-wrap:wrap; }
+#mTools button:focus-visible, #mTools button:active, #mTools button.active, #mTools button.on {
+  background:var(--green2)!important; color:var(--green)!important; border-color:var(--green)!important;
+}
+#mSheet>div { border-radius:16px 16px 0 0; gap:3px; }
+#mSheet button { border-bottom:1px solid var(--line); }
+
+</style>
 </body>
 </html>
