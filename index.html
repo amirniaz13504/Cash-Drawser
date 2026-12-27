@@ -4444,7 +4444,7 @@ function onBiometric(ok) {
 <button id="mAdd" onclick="openNote()" aria-label="New note">+</button>
 </div>
 <div id="mEdit" class="hidden">
-<div class="mbar"><button onclick="closeNote()">‹ Back</button><span></span><button onclick="shareNote('png',true)">Picture</button><button onclick="shareNote('pdf',true)">PDF</button><button onclick="shareNote('png',false)">Save</button><button onclick="deleteNote()">Delete</button></div>
+<div class="mbar"><button onclick="closeNote()">‹ Back</button><span></span><button onclick="shareNote('png',true)">Picture</button><button onclick="shareNote('pdf',true)">PDF</button><button onclick="shareNote('png',false)">Save</button><button id="mHide" onclick="toggleHidden()">Hide</button><button onclick="deleteNote()">Delete</button></div>
 <input id="nTitle" placeholder="Title" oninput="saveNote()">
 <div class="mmeta"><span id="nDate"></span><select id="nFolder" onchange="saveNote()"></select></div>
 <textarea id="nBody" placeholder="Start typing"></textarea>
@@ -4466,7 +4466,7 @@ body.noting nav{display:none}
 #mCards small{color:#888}
 #mAdd{position:fixed;right:20px;bottom:95px;width:58px;height:58px;border:0;border-radius:50%;background:#f5a800;color:#fff;font-size:32px}
 #mEdit:not(.hidden){display:flex;flex-direction:column;height:100%;background:#f6f6f4}
-.mbar{display:flex;gap:6px;padding:8px 0;align-items:center}
+.mbar{flex-wrap:wrap;display:flex;gap:6px;padding:8px 0;align-items:center}
 .mbar span{flex:1}
 .mbar button{border:0;border-radius:10px;background:#e9e9e5;color:#222;padding:10px;font-size:13px}
 .mmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#777}
@@ -4474,7 +4474,7 @@ body.noting nav{display:none}
 #nBody{flex:1;min-height:0;resize:none;margin-top:8px;font-size:16px;line-height:1.7}
 </style>
 <script>
-let folder = "all", note = null, saveTimer, lastLen = 0;
+let folder = "all", note = null, saveTimer, lastLen = 0, hiddenOpen = false, shown = 60;
 const memoData = () => (data.memo = data.memo || { folders: [], items: [] });
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 const made = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -4487,6 +4487,7 @@ function openMemo() {
 const goBeforeMemo = go;
 go = function (page) {
   if (note) closeNote();
+  lockHidden();
   memo.classList.add("hidden");
   document.body.classList.remove("memo");
   document.getElementById("nav-memo").classList.remove("active");
@@ -4495,7 +4496,7 @@ go = function (page) {
 function folderButton(label, id) {
   const b = el("button", label);
   b.className = folder === id ? "on" : "";
-  b.onclick = () => { folder = id; drawMemo(); };
+  b.onclick = () => { folder = id; shown = 60; drawMemo(); };
   return b;
 }
 function drawMemo() {
@@ -4504,7 +4505,12 @@ function drawMemo() {
   const plus = el("button", "+ Folder");
   plus.onclick = () => nameFolder();
   bar.push(plus);
-  if (folder !== "all") {
+  if (folder === "hidden") {
+    const tag = el("button", "🔒 Hidden notes");
+    tag.className = "on";
+    bar.push(tag);
+  }
+  if (folder !== "all" && folder !== "hidden") {
     const ren = el("button", "Rename"), del = el("button", "Delete folder");
     ren.onclick = () => nameFolder(folder);
     del.onclick = () => ask("Delete this folder? Its notes stay in All.", () => {
@@ -4516,14 +4522,49 @@ function drawMemo() {
   }
   mFolders.replaceChildren(...bar);
   const q = mFind.value.trim().toLowerCase();
-  const list = m.items.filter((n) => (folder === "all" || n.folder === folder) && (n.title + "\n" + n.body).normalize("NFKC").toLowerCase().includes(q)).sort((a, b) => b.edited - a.edited);
-  mCards.replaceChildren(...list.map((n) => {
+  const list = m.items.filter((n) => (folder === "hidden" ? n.hidden : !n.hidden && (folder === "all" || n.folder === folder)) && (n.title + "\n" + n.body).normalize("NFKC").toLowerCase().includes(q)).sort((a, b) => b.edited - a.edited);
+  mCards.replaceChildren(...list.slice(0, shown).map((n) => {
     const card = el("div", "");
     card.append(el("b", n.title || "Untitled"), el("p", n.body.slice(0, 200)), el("small", made(n.id)));
     card.onclick = () => openNote(n.id);
     return card;
   }));
+  if (list.length > shown) {
+    const more = el("button", "Show more (" + (list.length - shown) + ")");
+    more.onclick = () => { shown += 60; drawMemo(); };
+    mCards.append(more);
+  }
   if (!list.length) mCards.append(el("small", "No notes here yet. Tap + to write one."));
+}
+function openHidden() {
+  if (hiddenOpen) { folder = "hidden"; shown = 60; drawMemo(); return; }
+  if (!getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
+  const box = el("div", ""), input = el("input", ""), ok = el("button", "Open"), cancel = el("button", "Cancel");
+  box.className = "mbar";
+  Object.assign(input, { type: "password", inputMode: "numeric", maxLength: 4, placeholder: "PIN" });
+  ok.onclick = () => {
+    if (code(input.value) !== getPin()) { msg("Wrong PIN."); return; }
+    hiddenOpen = true;
+    openHidden();
+  };
+  cancel.onclick = drawMemo;
+  box.append(input, ok, cancel);
+  mFolders.replaceChildren(box);
+  input.focus();
+}
+function lockHidden() {
+  if (note && note.hidden) closeNote();
+  hiddenOpen = false;
+  if (folder === "hidden") { folder = "all"; drawMemo(); }
+}
+function toggleHidden() {
+  if (!note.hidden && !getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
+  if (!(nTitle.value + nBody.value).trim()) { msg("Write something first."); return; }
+  saveNote();
+  note.hidden = !note.hidden;
+  note.edited = Date.now();
+  msg(note.hidden ? "Note moved to Hidden." : "Note is visible again.");
+  closeNote();
 }
 function nameFolder(id) {
   const m = memoData(), old = m.folders.find((f) => f.id === id);
@@ -4545,7 +4586,8 @@ function nameFolder(id) {
 }
 function openNote(id) {
   const m = memoData();
-  note = m.items.find((n) => n.id === id) || { id: Date.now(), edited: Date.now(), title: "", body: "", folder: folder === "all" ? 0 : folder };
+  note = m.items.find((n) => n.id === id) || { id: Date.now(), edited: Date.now(), title: "", body: "", folder: typeof folder === "number" ? folder : 0, hidden: folder === "hidden" };
+  mHide.textContent = note.hidden ? "Unhide" : "Hide";
   nTitle.value = note.title;
   nBody.value = note.body;
   lastLen = note.body.length;
@@ -4591,7 +4633,7 @@ function deleteNote() {
     closeNote();
   });
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) writeNote(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (saveTimer) writeNote(); lockHidden(); });
 const MARK = /^(\d+\. |• |☐ |☑ )/;
 nBody.addEventListener("input", () => {
   const at = nBody.selectionStart, v = nBody.value;
@@ -4681,6 +4723,55 @@ function shareNote(kind, share) {
     if (r.dot) { g.beginPath(); g.arc(103, r.y - 11, 8, 0, 7); g.fill(); }
   });
   outCanvas(c, "note-" + note.id, kind, share);
+}
+</script>
+<div id="pullHint" class="hidden"></div>
+<style>#mList{overscroll-behavior:contain}#pullHint{text-align:center;color:#777;font-size:13px;padding:6px;order:-1}</style>
+<script>
+(function () {
+  mList.prepend(pullHint);
+  let startY = null, pull = 0;
+  mList.addEventListener("touchstart", (e) => { startY = mList.scrollTop <= 0 ? e.touches[0].clientY : null; pull = 0; }, { passive: true });
+  mList.addEventListener("touchmove", (e) => {
+    if (startY === null) return;
+    pull = e.touches[0].clientY - startY;
+    pullHint.classList.toggle("hidden", pull < 50);
+    pullHint.textContent = pull > 150 ? "🔒 Release to open hidden notes" : "Pull down more";
+  }, { passive: true });
+  const end = (e) => {
+    pullHint.classList.add("hidden");
+    if (startY !== null && pull > 150 && e.type === "touchend" && folder !== "hidden") openHidden();
+    startY = null;
+  };
+  mList.addEventListener("touchend", end);
+  mList.addEventListener("touchcancel", end);
+})();
+/* phone back button: close one screen; false lets the app close */
+function appBack() {
+  const open = (id) => { const x = document.getElementById(id); return x && !x.classList.contains("hidden"); };
+  const hide = (id) => { document.getElementById(id).classList.add("hidden"); return true; };
+  if (open("xlock")) return false;
+  if (open("dlg")) return hide("dlg");
+  if (entryPickerBackdrop.classList.contains("open")) { closeEntryPicker(); return true; }
+  if (open("receiptDlg")) return hide("receiptDlg");
+  if (open("xp")) return hide("xp");
+  if (open("maker")) return hide("maker");
+  if (open("memo")) {
+    if (note) closeNote();
+    else if (folder === "hidden") lockHidden();
+    else if (mFolders.querySelector("input")) drawMemo();
+    else if (folder !== "all") { folder = "all"; drawMemo(); }
+    else go("dashboard");
+    return true;
+  }
+  if (open("formPage") || open("changePage")) {
+    const page = open("formPage") ? "formPage" : "changePage";
+    document.querySelector("#" + page + ' button[onclick*="goBack()"]').click();
+    return true;
+  }
+  if (open("settingsPage")) { go("toolsPage"); return true; }
+  if (!open("dashboard")) { go("dashboard"); return true; }
+  return false;
 }
 </script>
 </body>
