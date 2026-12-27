@@ -104,6 +104,8 @@ jobs:
 
           cat > android/app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+              <uses-permission android:name="android.permission.USE_FINGERPRINT" />
               <application
                   android:allowBackup="true"
                   android:label="Cash-Drawer"
@@ -238,6 +240,34 @@ jobs:
               }
 
               private class Bridge {
+                  @JavascriptInterface
+                  public boolean canBiometric() {
+                      if (Build.VERSION.SDK_INT < 28) return false;
+                      try {
+                          android.hardware.fingerprint.FingerprintManager f =
+                              getSystemService(android.hardware.fingerprint.FingerprintManager.class);
+                          return f != null && f.isHardwareDetected() && f.hasEnrolledFingerprints();
+                      } catch (Exception e) { return false; }
+                  }
+
+                  @JavascriptInterface
+                  public void biometric() {
+                      if (Build.VERSION.SDK_INT < 28) return;
+                      runOnUiThread(new Runnable() { public void run() {
+                          new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
+                              .setTitle("Unlock Cash Drawer")
+                              .setNegativeButton("Use PIN", getMainExecutor(), (dialog, which) -> {})
+                              .build()
+                              .authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                                  new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                                      @Override
+                                      public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                                          js("onBiometric(true)");
+                                      }
+                                  });
+                      } });
+                  }
+
                   /* Send SMS button: open the phone's share menu with the receipt text */
                   @JavascriptInterface
                   public void shareText(String text) {
