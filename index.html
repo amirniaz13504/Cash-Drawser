@@ -1117,33 +1117,10 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             <button class="btn light small" onclick="goBack()">Back</button>
           </div>
           <p class="muted" style="font-size: 13px; margin: 0 0 8px">
-            Exchange notes without changing the total cash in your drawer.
+            Exchange notes, cheque or online money. The total balance stays the same.
           </p>
           <label>Date<input type="date" id="changeDate" /></label>
-          <div class="formgrid">
-            <label>Give denomination<select id="giveDenom" onchange="calcChange()"></select></label>
-            <label
-              >Give quantity<input
-                type="number"
-                id="giveQty"
-                min="1"
-                step="1"
-                value="1"
-                oninput="calcChange()"
-            /></label>
-            <label
-              >Receive denomination<select id="receiveDenom" onchange="calcChange()"></select
-            ></label>
-            <label
-              >Receive quantity<input
-                type="number"
-                id="receiveQty"
-                min="1"
-                step="1"
-                value="10"
-                oninput="calcChange()"
-            /></label>
-          </div>
+          <label>You give by<select id="giveMode" onchange="calcChange()"><option>Cash</option><option>Cheque</option><option>Online</option></select></label><label class="hidden">Give amount<input type="number" id="giveAmt" min="0" inputmode="decimal" oninput="calcChange()"></label><div id="giveBox" class="formgrid"></div><label>You receive by<select id="receiveMode" onchange="calcChange()"><option>Cash</option><option>Cheque</option><option>Online</option></select></label><label class="hidden">Receive amount<input type="number" id="receiveAmt" min="0" inputmode="decimal" oninput="calcChange()"></label><div id="receiveBox" class="formgrid"></div>
           <div class="totalbox">
             <div class="row"><span>Value given</span><strong id="giveTotal">Rs. 0</strong></div>
             <div class="row">
@@ -1181,6 +1158,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             <button class="btn light small" onclick="clearHistoryFilter()">Show All</button
             ><span id="historyCount" class="muted"></span>
           </div>
+          <div class="actions" style="margin-top:12px"><button class="btn" onclick="shareHistory('png')">Share Picture</button><button class="btn light" onclick="shareHistory('pdf')">Share PDF</button></div>
           <div id="historyList"></div>
         </div>
       </section>
@@ -1247,11 +1225,10 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       <section id="toolsPage" class="hidden">
         <h2 class="ptitle">Tools</h2>
         <div class="tool-list">
-          <button class="tool-option" onclick="openLedger()">
+          <button class="tool-option" onclick="openMaker()">
             <span class="tool-icon">▤</span
             ><span class="tool-copy"
-              ><b>Name-wise Ledger</b
-              ><small>View each customer's received and paid transactions</small></span
+              ><b>Make Receipt</b><small>Share or save a receipt. Balance is not changed</small></span
             ><span class="tool-arrow">›</span>
           </button>
           <button class="tool-option" onclick="openRecycleBin()">
@@ -1420,6 +1397,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       </button>
       <button id="nav-reports" onclick="go('reportsPage')"><span class="ico">▤</span>Report</button>
       <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
+      <button id="nav-memo" onclick="openMemo()"><span class="ico">✎</span>Notes</button>
     </nav>
     <script>
       function ask(text, onYes) {
@@ -1471,8 +1449,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           }),
         );
         (data.changes || []).forEach((c) => {
-          set.add(Number(c.giveDenom));
-          set.add(Number(c.receiveDenom));
+          Object.keys({ ...notesOf(c, "give"), ...notesOf(c, "receive") }).forEach((d) => set.add(Number(d)));
         });
         return [...set].filter((d) => Number.isInteger(d) && d > 0).sort((a, b) => b - a);
       }
@@ -1533,7 +1510,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const used =
           [data.opening, ...data.entries].some((x) => Number((x.notes || {})[d])) ||
           (data.changes || []).some(
-            (c) => Number(c.giveDenom) === d || Number(c.receiveDenom) === d,
+            (c) => d in notesOf(c, "give") || d in notesOf(c, "receive"),
           );
         if (DENOMS.length <= 1 && !hiddenDenomsSet().has(d)) {
           msg("Keep at least one visible note value.");
@@ -1631,6 +1608,9 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         data.entries.filter(isCash).forEach((e) => {
           if (!date || e.date <= date) amount += (e.type === "in" ? 1 : -1) * cashEntryAmount(e);
         });
+        (data.changes || []).forEach((c) => {
+          if (!date || c.date <= date) amount += noteSum(notesOf(c, "receive")) - noteSum(notesOf(c, "give"));
+        });
         return amount;
       }
       function notesAt(date = null) {
@@ -1646,8 +1626,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         (data.changes || [])
           .filter((c) => !date || c.date <= date)
           .forEach((c) => {
-            n[c.giveDenom] = (Number(n[c.giveDenom]) || 0) - Number(c.giveQty || 0);
-            n[c.receiveDenom] = (Number(n[c.receiveDenom]) || 0) + Number(c.receiveQty || 0);
+            Object.entries(notesOf(c, "give")).forEach(([d, q]) => (n[d] = (Number(n[d]) || 0) - q));
+            Object.entries(notesOf(c, "receive")).forEach(([d, q]) => (n[d] = (Number(n[d]) || 0) + q));
           });
         return n;
       }
@@ -1671,8 +1651,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         (data.changes || [])
           .filter((c) => c.date === date)
           .forEach((c) => {
-            n[c.giveDenom] = (n[c.giveDenom] || 0) - Number(c.giveQty || 0);
-            n[c.receiveDenom] = (n[c.receiveDenom] || 0) + Number(c.receiveQty || 0);
+            Object.entries(notesOf(c, "give")).forEach(([d, q]) => (n[d] = (Number(n[d]) || 0) - q));
+            Object.entries(notesOf(c, "receive")).forEach(([d, q]) => (n[d] = (Number(n[d]) || 0) + q));
           });
         return n;
       }
@@ -1782,60 +1762,66 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function renderChangeForm() {
         syncDenoms();
         const changeDenoms = [...new Set([...DENOMS, 100])].sort((a, b) => b - a);
-        const opts = changeDenoms.map((d) => `<option value="${d}">${d}</option>`).join("");
-        document.getElementById("giveDenom").innerHTML = opts;
-        document.getElementById("receiveDenom").innerHTML = opts;
         const old = (data.changes || []).find((c) => c.id === editingChangeId);
-        document.getElementById("changeTitle").textContent = old
-          ? "Edit Note Change"
-          : "Change Notes";
+        document.getElementById("changeTitle").textContent = old ? "Edit Note Change" : "Change Notes";
         document.getElementById("changeDate").value = old ? old.date : today();
-        document.getElementById("giveDenom").value = old ? old.giveDenom : String(DENOMS[0]);
-        document.getElementById("receiveDenom").value = old
-          ? old.receiveDenom
-          : String(
-              DENOMS.find((d) => d < Number(document.getElementById("giveDenom").value)) ||
-                DENOMS[0],
-            );
-        document.getElementById("giveQty").value = old ? old.giveQty : 1;
-        document.getElementById("receiveQty").value = old
-          ? old.receiveQty
-          : Math.max(
-              1,
-              Math.round(
-                Number(document.getElementById("giveDenom").value) /
-                  Number(document.getElementById("receiveDenom").value),
-              ),
-            );
+        ["give", "receive"].forEach((k) => {
+          const had = old ? notesOf(old, k) : {};
+          const all = [...new Set([...changeDenoms, ...Object.keys(had).map(Number)])].sort((a, b) => b - a);
+          document.getElementById(k + "Box").innerHTML = all
+            .map((d) => `<label>${k === "give" ? "Give" : "Receive"} ${d} × <input type="number" min="0" step="1" inputmode="numeric" placeholder="0" data-d="${d}" value="${had[d] || ""}" oninput="calcChange()"></label>`)
+            .join("");
+        });
         document.getElementById("changeDescription").value = old ? old.description || "" : "";
+        ["give", "receive"].forEach((k) => {
+          const mode = (old && old[k + "Mode"]) || "Cash";
+          document.getElementById(k + "Mode").value = mode;
+          document.getElementById(k + "Amt").value = mode === "Cash" ? "" : changeValue(old);
+        });
         calcChange();
       }
+      const notesOf = (c, k) => c[k + "Notes"] || (Number(c[k + "Denom"]) ? { [c[k + "Denom"]]: Number(c[k + "Qty"]) || 0 } : {});
+      const noteSum = (n) => Object.entries(n).reduce((t, [d, q]) => t + d * q, 0);
+      const noteText = (n) => Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, q]) => d + " × " + q).join(", ");
+      function side(k) {
+        const mode = document.getElementById(k + "Mode").value,
+          cash = mode === "Cash",
+          notes = {};
+        document.getElementById(k + "Box").classList.toggle("hidden", !cash);
+        document.getElementById(k + "Amt").closest("label").classList.toggle("hidden", cash);
+        if (cash)
+          document.querySelectorAll("#" + k + "Box input").forEach((i) => {
+            const q = Math.floor(Number(i.value) || 0);
+            if (q > 0) notes[i.dataset.d] = q;
+          });
+        return { mode, notes, v: cash ? noteSum(notes) : Math.max(0, Number(document.getElementById(k + "Amt").value) || 0) };
+      }
+      const changeValue = (c) => Number(c.amount) || noteSum(notesOf(c, "give"));
+      const sideText = (c, k) => (c[k + "Mode"] && c[k + "Mode"] !== "Cash" ? c[k + "Mode"] + " " + money(changeValue(c)) : noteText(notesOf(c, k)));
       function calcChange() {
-        const gd = Number(document.getElementById("giveDenom").value) || 0,
-          gq = Math.max(0, Number(document.getElementById("giveQty").value) || 0);
-        const rd = Number(document.getElementById("receiveDenom").value) || 0,
-          rq = Math.max(0, Number(document.getElementById("receiveQty").value) || 0);
-        const a = gd * gq,
-          b = rd * rq;
+        const a = side("give").v,
+          b = side("receive").v;
         document.getElementById("giveTotal").textContent = money(a);
         document.getElementById("receiveTotal").textContent = money(b);
         document.getElementById("changeDifference").textContent = money(a - b);
       }
       function saveChange() {
         const date = document.getElementById("changeDate").value,
-          gd = Number(document.getElementById("giveDenom").value),
-          gq = Math.floor(Number(document.getElementById("giveQty").value)),
-          rd = Number(document.getElementById("receiveDenom").value),
-          rq = Math.floor(Number(document.getElementById("receiveQty").value));
+          G = side("give"),
+          R = side("receive");
         if (!date) {
           msg("Please select a date.");
           return;
         }
-        if (![gd, gq, rd, rq].every(Number.isFinite) || gd <= 0 || rd <= 0 || gq <= 0 || rq <= 0) {
-          msg("Enter valid denominations and quantities.");
+        if (G.mode !== "Cash" && R.mode !== "Cash") {
+          msg("One side must be cash notes.");
           return;
         }
-        if (gd * gq !== rd * rq) {
+        if (G.v <= 0 || R.v <= 0) {
+          msg("Enter valid notes or amount.");
+          return;
+        }
+        if (G.v !== R.v) {
           msg("The value given and received must be exactly equal.");
           return;
         }
@@ -1843,21 +1829,23 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const before = data.changes || [];
         const available = notesAt(date);
         if (old && old.date <= date) {
-          available[old.giveDenom] = (Number(available[old.giveDenom]) || 0) + old.giveQty;
-          available[old.receiveDenom] = (Number(available[old.receiveDenom]) || 0) - old.receiveQty;
+          Object.entries(notesOf(old, "give")).forEach(([d, q]) => (available[d] = (Number(available[d]) || 0) + q));
+          Object.entries(notesOf(old, "receive")).forEach(([d, q]) => (available[d] = (Number(available[d]) || 0) - q));
         }
-        if ((Number(available[gd]) || 0) < gq) {
-          msg("Not enough " + gd + " notes available on this date.");
+        const lacking = Object.keys(G.notes).find((d) => (Number(available[d]) || 0) < G.notes[d]);
+        if (lacking) {
+          msg("Not enough " + lacking + " notes available on this date.");
           return;
         }
         const next = {
           id: old ? old.id : Date.now(),
           no: old ? old.no : undefined,
           date,
-          giveDenom: gd,
-          giveQty: gq,
-          receiveDenom: rd,
-          receiveQty: rq,
+          giveNotes: G.notes,
+          receiveNotes: R.notes,
+          giveMode: G.mode,
+          receiveMode: R.mode,
+          amount: G.v,
           description: document.getElementById("changeDescription").value.trim(),
           created: old ? old.created : new Date().toISOString(),
         };
@@ -1871,9 +1859,9 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         goBack();
       }
       function changeHTML(c) {
-        return `<div class="entry"><div class="row"><b>⇄ Note Change · ${rcp(c.id)}</b><span class="tag in">CASH EXCHANGE</span></div>
- <p>${escapeHtml(c.date)} · ${c.giveDenom} × ${c.giveQty} given</p>
- <p>${c.receiveDenom} × ${c.receiveQty} received · ${money(c.giveDenom * c.giveQty)}</p>
+        return `<div class="entry"><div class="row"><b>⇄ Note Change · ${rcp(c.id)}</b><span class="tag in">EXCHANGE</span></div>
+ <p>${escapeHtml(c.date)} · ${sideText(c, "give")} given</p>
+ <p>${sideText(c, "receive")} received · ${money(changeValue(c))}</p>
  ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ""}
  <div class="row" style="margin-top:8px"><button class="btn small" onclick="openChangeReceipt(${c.id})">Receipt</button><button class="btn light small" onclick="showChangeForm(${c.id})">Edit</button><button class="btn light small" onclick="deleteChange(${c.id})">Delete</button></div></div>`;
       }
@@ -2131,7 +2119,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
               (c) =>
                 (!date || c.date === date) &&
                 (!query ||
-                  [c.description, c.date, c.giveDenom, c.receiveDenom]
+                  [c.description, c.date, sideText(c, "give"), sideText(c, "receive")]
                     .join(" ")
                     .toLowerCase()
                     .includes(query)),
@@ -2279,6 +2267,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function hasRecords() {
         return (
           data.entries.length > 0 ||
+          (data.memo?.items.length || 0) + (data.memo?.folders.length || 0) > 0 ||
           (data.changes || []).length > 0 ||
           Number(data.opening.amount) > 0 ||
           Object.values(data.opening.notes).some(Number)
@@ -2365,7 +2354,9 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       }
       function deleteAll() {
         ask("Delete all transactions and opening balance? Export a backup first.", () => {
+          const memo = data.memo;
           data = blank();
+          data.memo = memo;
           persist();
           renderAll();
         });
@@ -2645,11 +2636,15 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           partyLabel: "Type",
           party: "Cash Change",
           rows: [
-            ["Given " + x.giveDenom, x.giveQty, money(x.giveDenom * x.giveQty)],
-            ["Received " + x.receiveDenom, x.receiveQty, money(x.receiveDenom * x.receiveQty)],
+            ...["give", "receive"].flatMap((k) => {
+              const label = k === "give" ? "Given " : "Received ";
+              return x[k + "Mode"] && x[k + "Mode"] !== "Cash"
+                ? [[label + x[k + "Mode"], "-", money(changeValue(x))]]
+                : Object.entries(notesOf(x, k)).sort((a, b) => b[0] - a[0]).map(([d, q]) => [label + d, q, money(d * q)]);
+            }),
           ],
           description: x.description || "",
-          total: money(x.giveDenom * x.giveQty),
+          total: money(changeValue(x)),
           color: "#176b45",
         });
       }
@@ -2749,10 +2744,10 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             id: c.id,
             kind: "change",
             label: "Note Change",
-            party: `${c.giveDenom}×${c.giveQty} → ${c.receiveDenom}×${c.receiveQty}`,
+            party: `${sideText(c, "give")} → ${sideText(c, "receive")}`,
             desc: c.description || "",
             amount: 0,
-            absAmount: c.giveDenom * c.giveQty,
+            absAmount: changeValue(c),
             notes: null,
           })),
         ].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
@@ -2969,10 +2964,10 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
               id: c.id,
               kind: "change",
               label: "Note Change",
-              party: `${c.giveDenom}×${c.giveQty} → ${c.receiveDenom}×${c.receiveQty}`,
+              party: `${sideText(c, "give")} → ${sideText(c, "receive")}`,
               desc: c.description || "",
               amount: 0,
-              absAmount: c.giveDenom * c.giveQty,
+              absAmount: changeValue(c),
               notes: null,
             })),
           ].sort((a, b) => a.id - b.id);
@@ -3398,7 +3393,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           "New value, e.g. 100": "نیا نوٹ، مثلاً 100",
           "Change Notes": "نوٹ تبدیل کریں",
           "Edit Note Change": "نوٹ تبدیلی میں ترمیم",
-          "Exchange notes without changing the total cash in your drawer.":
+          "Exchange notes, cheque or online money. The total balance stays the same.":
             "کل رقم بدلے بغیر نوٹ تبدیل کریں۔",
           "Give denomination": "دیا جانے والا نوٹ",
           "Give quantity": "دی گئی تعداد",
@@ -4104,9 +4099,15 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         rows.forEach((t, i) => g.fillText(t, 40, 240 + i * 46, W - 80));
         return c;
       }
-      function sendFile(blob, name) {
+      function sendFile(blob, name, share = true) {
+        if (window.Android && Android.shareFile) {
+          const r = new FileReader();
+          r.onload = () => Android[share ? "shareFile" : "saveFile"](name, blob.type, r.result.split(",")[1]);
+          r.readAsDataURL(blob);
+          return;
+        }
         const file = new File([blob], name, { type: blob.type });
-        if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })))
+        if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })))
           navigator.share({ files: [file], title: name }).catch(() => {});
         else {
           const a = document.createElement("a");
@@ -4269,5 +4270,394 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 .ecount{font-size:12px;color:#66756e;margin-top:4px}
 #todayNotes tr.tnotes th{font-size:19px!important;font-weight:850!important;padding-top:12px!important;color:#087b50!important}
 </style>
+<div id="maker" class="hidden"><div class="card">
+<div class="row"><h2>Make Receipt</h2><button class="btn light small" onclick="maker.classList.add('hidden')">Close</button></div>
+<label>Name<input id="mName" autocomplete="off"></label><label>Date<input type="date" id="mDate"></label>
+<div id="mPick"><label><input type="checkbox" id="useRec" checked onchange="makerSum()"> Receiving</label><label><input type="checkbox" id="usePrev" onchange="makerSum()"> Previous balance</label><label><input type="checkbox" id="useItems" onchange="makerSum()"> Products</label></div>
+<div id="secItems"><h3>Products</h3><div id="mItems"></div><button class="btn light small" onclick="addItem()">+ Add product</button></div>
+<label id="secPrev">Previous balance<input type="number" id="mPrev" inputmode="decimal" oninput="makerSum()"></label>
+<div id="secRec"><label>Amount received<input type="number" id="mRec" inputmode="decimal" oninput="makerSum()"></label>
+<label>Received by<select id="mVia"><option>Cash</option><option>Online</option><option>Cheque</option></select></label></div>
+<label>Note / Transaction ID<input id="mNote"></label>
+<div class="totalbox" id="mSum"></div>
+<div class="actions"><button class="btn" onclick="makerOut(true)">Share</button><button class="btn light" onclick="makerOut(false)">Save to Gallery</button></div>
+</div></div>
+<style>
+#mPick{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0}#mPick input{width:auto;min-height:0;margin:0 4px 0 0}
+#maker:not(.hidden){position:fixed;inset:0;z-index:900;overflow:auto;background:#f3f6f5;padding:16px}
+#mItems .it{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr;gap:6px;margin-bottom:6px}
+#mItems input{min-width:0}
+.sug{max-height:180px;overflow:auto;background:#fff;border:1px solid #cddbd5;border-radius:10px}
+.sug div{padding:11px;border-bottom:1px solid #eef3f1;color:#17221d}
+#fpBtn{margin-top:22px;border:0;background:transparent;color:#17806b;font-weight:700;font-size:15px;flex:none}
+</style>
+<script>
+function suggest(input) {
+  const box = document.createElement("div");
+  box.className = "sug hidden";
+  input.after(box);
+  input.setAttribute("autocomplete", "off");
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    const names = new Map();
+    data.entries.forEach((e) => { const n = (e.party || "").trim(); if (n) names.set(n.toLowerCase(), n); });
+    const list = [...names].filter(([k]) => q && k.startsWith(q) && k !== q).map((x) => x[1]).sort();
+    box.replaceChildren(...list.map((n) => {
+      const d = document.createElement("div");
+      d.textContent = n;
+      d.onpointerdown = (ev) => ev.preventDefault();
+      d.onclick = (ev) => { ev.preventDefault(); input.value = n; box.classList.add("hidden"); };
+      return d;
+    }));
+    box.classList.toggle("hidden", !list.length);
+  };
+  input.addEventListener("input", show);
+  input.addEventListener("blur", () => box.classList.add("hidden"));
+}
+["party", "purpose", "mName"].forEach((id) => suggest(document.getElementById(id)));
+
+function sheet(title, lines) {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = 1000;
+  c.height = 240 + lines.length * 46;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#17806b"; g.fillRect(0, 0, c.width, 160);
+  g.fillStyle = "#fff"; g.font = "bold 44px sans-serif";
+  g.fillText((data.business && data.business.name) || "Cash Drawer Manager", 40, 68, 920);
+  g.font = "30px sans-serif"; g.fillText(title, 40, 122, 920);
+  lines.forEach((l, i) => {
+    const [a, b, bold] = l, y = 220 + i * 46;
+    g.fillStyle = "#17221d"; g.font = (bold ? "bold " : "") + "28px sans-serif";
+    g.textAlign = "left"; g.fillText(a, 40, y, b ? 660 : 920);
+    g.textAlign = "right"; g.fillText(b || "", 960, y, 240);
+  });
+  return c;
+}
+function outCanvas(c, name, kind, share) {
+  if (kind === "pdf") sendFile(canvasToA4PdfBlob(c), name + ".pdf", share);
+  else c.toBlob((b) => sendFile(b, name + ".png", share), "image/png");
+}
+function shareHistory(kind) {
+  const q = historySearch.value.trim().toLowerCase(), date = historyDate.value;
+  const list = data.entries.filter((e) => (!date || e.date === date) && (!q ||
+    [e.party, e.description, e.date, e.method, sumEntry(e), money(sumEntry(e)), ...(e.otherPayments || []).map((p) => p.method + " " + p.amount)].join(" ").toLowerCase().includes(q)))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  if (!list.length) { msg("No entries to share."); return; }
+  const total = (t) => sumType(list, t);
+  const lines = list.map((e) => [dmy(e.date) + "  " + series(e) + "  " + e.party, (e.type === "in" ? "+ " : "- ") + money(sumEntry(e))]);
+  lines.push(["", ""], ["Total received", money(total("in")), true], ["Total paid", money(total("out")), true], ["Net", money(total("in") - total("out")), true]);
+  outCanvas(sheet("Statement" + (q ? ": " + historySearch.value.trim() : "") + (date ? " · " + dmy(date) : ""), lines), "statement-" + today(), kind, true);
+}
+function openMaker() {
+  ["mName", "mPrev", "mRec", "mNote"].forEach((id) => (document.getElementById(id).value = ""));
+  mDate.value = today();
+  mItems.innerHTML = "";
+  addItem();
+  useRec.checked = true;
+  usePrev.checked = useItems.checked = false;
+  makerSum();
+  maker.classList.remove("hidden");
+}
+function addItem() {
+  const d = document.createElement("div");
+  d.className = "it";
+  d.innerHTML = '<input placeholder="Product"><input type="number" inputmode="decimal" placeholder="Qty"><input type="number" inputmode="decimal" placeholder="Rate"><input type="number" inputmode="decimal" placeholder="Total">';
+  d.oninput = () => {
+    const [, q, r, t] = d.children;
+    if (q.value && r.value) t.value = q.value * r.value;
+    makerSum();
+  };
+  mItems.append(d);
+}
+function makerData() {
+  const items = !useItems.checked ? [] : [...mItems.children].map((r) => {
+    const [n, q, p, t] = [...r.children].map((x) => x.value.trim());
+    return { n, q: Number(q) || 0, p: Number(p) || 0, t: Number(t) || 0 };
+  }).filter((x) => x.t > 0);
+  const bill = items.reduce((a, x) => a + x.t, 0),
+    prev = usePrev.checked ? Number(mPrev.value) || 0 : 0,
+    rec = useRec.checked ? Number(mRec.value) || 0 : 0;
+  return { items, bill, prev, rec, left: bill + prev - rec, showLeft: usePrev.checked || (useItems.checked && useRec.checked) };
+}
+function makerSum() {
+  [["secRec", useRec], ["secPrev", usePrev], ["secItems", useItems]].forEach(([id, box]) => document.getElementById(id).classList.toggle("hidden", !box.checked));
+  const d = makerData(), parts = [];
+  if (useItems.checked) parts.push("Bill: " + money(d.bill));
+  if (useRec.checked) parts.push("Received: " + money(d.rec));
+  if (d.showLeft) parts.push("Remaining: " + money(d.left));
+  mSum.textContent = parts.join(" · ");
+}
+function makerOut(share) {
+  const d = makerData();
+  if (!d.bill && !d.prev && !d.rec) { msg("Enter products or an amount."); return; }
+  const lines = [["Name: " + (mName.value.trim() || "-")], ["Date: " + dmy(mDate.value || today())], [""]];
+  d.items.forEach((x) => lines.push([(x.n || "Item") + (x.q ? "  (Qty " + x.q + (x.p ? " × " + money(x.p) : "") + ")" : ""), money(x.t)]));
+  if (d.bill) lines.push(["Total bill", money(d.bill), true]);
+  if (d.prev) lines.push(["Previous balance", money(d.prev)]);
+  if (d.rec) lines.push(["Received (" + mVia.value + ")", money(d.rec), true]);
+  if (d.showLeft) lines.push(["Remaining balance", money(d.left), true]);
+  if (mNote.value.trim()) lines.push([""], ["Note: " + mNote.value.trim()]);
+  outCanvas(sheet("Receipt", lines), "receipt-" + Date.now(), "png", share);
+}
+function onBiometric(ok) {
+  if (ok) document.getElementById("xlock").classList.add("hidden");
+}
+(function () {
+  const lock = document.getElementById("xlock");
+  if (!lock || !window.Android || !Android.canBiometric || !Android.canBiometric()) return;
+  const b = document.createElement("button");
+  b.id = "fpBtn";
+  b.textContent = "Use fingerprint";
+  b.onclick = () => Android.biometric();
+  lock.append(b);
+  if (!lock.classList.contains("hidden")) Android.biometric();
+})();
+</script>
+<div id="memo" class="hidden">
+<div id="mList">
+<h2>Notes</h2><input id="mFind" placeholder="Search notes" oninput="drawMemo()">
+<div id="mFolders"></div><div id="mCards"></div>
+<button id="mAdd" onclick="openNote()" aria-label="New note">+</button>
+</div>
+<div id="mEdit" class="hidden">
+<div class="mbar"><button onclick="closeNote()">‹ Back</button><span></span><button onclick="shareNote('png',true)">Picture</button><button onclick="shareNote('pdf',true)">PDF</button><button onclick="shareNote('png',false)">Save</button><button onclick="deleteNote()">Delete</button></div>
+<input id="nTitle" placeholder="Title" oninput="saveNote()">
+<div class="mmeta"><span id="nDate"></span><select id="nFolder" onchange="saveNote()"></select></div>
+<textarea id="nBody" placeholder="Start typing"></textarea>
+<div class="mbar"><button onclick="heading()"><b>Heading</b></button><button onclick="listMark('num')">1. Numbers</button><button onclick="listMark('• ')">• Dots</button><button onclick="listMark('☐ ')">☐ Checklist</button></div>
+</div>
+</div>
+<style>
+#memo:not(.hidden){position:fixed;inset:0;z-index:850;background:#f6f6f4;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 0}
+body.memo nav{z-index:860}
+body.noting nav{display:none}
+#mList{overflow:auto;padding-bottom:170px;height:100%}
+#mFolders{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+#mFolders button{flex:none;border:0;border-radius:18px;padding:8px 14px;background:#e9e9e5;color:#222}
+#mFolders button.on{background:#ffe29a;font-weight:700}
+#mCards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mCards div{background:#fff;border-radius:14px;padding:12px;overflow:hidden;color:#222}
+#mCards b,#mCards p{display:block;margin:0 0 6px;overflow:hidden;overflow-wrap:anywhere}
+#mCards p{white-space:pre-line;max-height:92px;font-size:13px;color:#555}
+#mCards small{color:#888}
+#mAdd{position:fixed;right:20px;bottom:95px;width:58px;height:58px;border:0;border-radius:50%;background:#f5a800;color:#fff;font-size:32px}
+#mEdit:not(.hidden){display:flex;flex-direction:column;height:100%;background:#f6f6f4}
+.mbar{display:flex;gap:6px;padding:8px 0;align-items:center}
+.mbar span{flex:1}
+.mbar button{border:0;border-radius:10px;background:#e9e9e5;color:#222;padding:10px;font-size:13px}
+.mmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#777}
+.mmeta select{width:auto;max-width:45%}
+#nBody{flex:1;min-height:0;resize:none;margin-top:8px;font-size:16px;line-height:1.7}
+</style>
+<script>
+let folder = "all", note = null, saveTimer, lastLen = 0;
+const memoData = () => (data.memo = data.memo || { folders: [], items: [] });
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const made = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function openMemo() {
+  memo.classList.remove("hidden");
+  document.body.classList.add("memo");
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.id === "nav-memo"));
+  drawMemo();
+}
+const goBeforeMemo = go;
+go = function (page) {
+  if (note) closeNote();
+  memo.classList.add("hidden");
+  document.body.classList.remove("memo");
+  document.getElementById("nav-memo").classList.remove("active");
+  goBeforeMemo(page);
+};
+function folderButton(label, id) {
+  const b = el("button", label);
+  b.className = folder === id ? "on" : "";
+  b.onclick = () => { folder = id; drawMemo(); };
+  return b;
+}
+function drawMemo() {
+  const m = memoData();
+  const bar = [folderButton("All", "all"), ...m.folders.map((f) => folderButton(f.name, f.id))];
+  const plus = el("button", "+ Folder");
+  plus.onclick = () => nameFolder();
+  bar.push(plus);
+  if (folder !== "all") {
+    const ren = el("button", "Rename"), del = el("button", "Delete folder");
+    ren.onclick = () => nameFolder(folder);
+    del.onclick = () => ask("Delete this folder? Its notes stay in All.", () => {
+      m.folders = m.folders.filter((f) => f.id !== folder);
+      m.items.forEach((n) => { if (n.folder === folder) n.folder = 0; });
+      folder = "all"; persist(); drawMemo();
+    });
+    bar.push(ren, del);
+  }
+  mFolders.replaceChildren(...bar);
+  const q = mFind.value.trim().toLowerCase();
+  const list = m.items.filter((n) => (folder === "all" || n.folder === folder) && (n.title + "\n" + n.body).normalize("NFKC").toLowerCase().includes(q)).sort((a, b) => b.edited - a.edited);
+  mCards.replaceChildren(...list.map((n) => {
+    const card = el("div", "");
+    card.append(el("b", n.title || "Untitled"), el("p", n.body.slice(0, 200)), el("small", made(n.id)));
+    card.onclick = () => openNote(n.id);
+    return card;
+  }));
+  if (!list.length) mCards.append(el("small", "No notes here yet. Tap + to write one."));
+}
+function nameFolder(id) {
+  const m = memoData(), old = m.folders.find((f) => f.id === id);
+  const box = el("div", ""), input = el("input", ""), ok = el("button", "Save folder"), cancel = el("button", "Cancel");
+  box.className = "mbar";
+  input.placeholder = "Folder name";
+  input.value = old ? old.name : "";
+  ok.onclick = () => {
+    const name = input.value.trim();
+    if (!name) return;
+    if (old) old.name = name;
+    else { folder = Date.now(); m.folders.push({ id: folder, name }); }
+    persist(); drawMemo();
+  };
+  cancel.onclick = drawMemo;
+  box.append(input, ok, cancel);
+  mFolders.replaceChildren(box);
+  input.focus();
+}
+function openNote(id) {
+  const m = memoData();
+  note = m.items.find((n) => n.id === id) || { id: Date.now(), edited: Date.now(), title: "", body: "", folder: folder === "all" ? 0 : folder };
+  nTitle.value = note.title;
+  nBody.value = note.body;
+  lastLen = note.body.length;
+  nDate.textContent = "Made " + made(note.id);
+  nFolder.replaceChildren(new Option("No folder", 0), ...m.folders.map((f) => new Option(f.name, f.id)));
+  nFolder.value = note.folder;
+  mList.classList.add("hidden");
+  mEdit.classList.remove("hidden");
+  document.body.classList.add("noting");
+}
+function writeNote() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  persist();
+}
+function saveNote() {
+  if (!note) return;
+  const next = { title: nTitle.value, body: nBody.value, folder: Number(nFolder.value) };
+  if (next.title === note.title && next.body === note.body && next.folder === note.folder) return;
+  Object.assign(note, next, { edited: Date.now() });
+  const m = memoData();
+  if (!m.items.includes(note)) m.items.push(note);
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeNote, 500);
+}
+function closeNote() {
+  saveNote();
+  const m = memoData();
+  if (note && !note.title.trim() && !note.body.trim()) m.items = m.items.filter((n) => n !== note);
+  note = null;
+  writeNote();
+  mEdit.classList.add("hidden");
+  mList.classList.remove("hidden");
+  document.body.classList.remove("noting");
+  drawMemo();
+}
+function deleteNote() {
+  ask("Delete this note?", () => {
+    const m = memoData();
+    m.items = m.items.filter((n) => n !== note);
+    nTitle.value = nBody.value = "";
+    note = null;
+    closeNote();
+  });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) writeNote(); });
+const MARK = /^(\d+\. |• |☐ |☑ )/;
+nBody.addEventListener("input", () => {
+  const at = nBody.selectionStart, v = nBody.value;
+  if (v.length === lastLen + 1 && v[at - 1] === "\n") {
+    const start = v.lastIndexOf("\n", at - 2) + 1, line = v.slice(start, at - 1), mark = (line.match(MARK) || [""])[0];
+    if (mark && line === mark) nBody.setRangeText("", start, at, "end");
+    else if (mark) nBody.setRangeText(/\d/.test(mark) ? parseInt(mark) + 1 + ". " : mark === "• " ? "• " : "☐ ", at, at, "end");
+  }
+  else if (v.length === lastLen + 1 && v[at - 1] === "=") {
+    const answer = calc(v.slice(v.lastIndexOf("\n", at - 2) + 1, at - 1));
+    if (answer !== null) nBody.setRangeText(answer, at, at, "end");
+  }
+  lastLen = nBody.value.length;
+  saveNote();
+});
+function calc(line) {
+  const part = line.split(/\.{2,}/).pop().match(/[\d.,+\-*/×÷() ]+$/);
+  if (!part) return null;
+  const sum = part[0].trim().replace(/,/g, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/\b0+(?=\d)/g, "");
+  if (!/[\d)] *[+\-*/] *[\d(]/.test(sum) || /\*\*|\/\//.test(sum)) return null;
+  try {
+    const n = Function('"use strict";return (' + sum + ")")();
+    return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : null;
+  } catch (e) {
+    return null;
+  }
+}
+const isHeading = (t) => /[\u{1D5D4}-\u{1D607}\u{1D7EC}-\u{1D7F5}]/u.test(t);
+const bold = (t) => t.replace(/[A-Za-z0-9]/g, (c) => String.fromCodePoint(c.charCodeAt(0) + (c >= "a" ? 0x1d5ee - 97 : c >= "A" ? 0x1d5d4 - 65 : 0x1d7ec - 48)));
+function heading() {
+  const v = nBody.value, start = v.lastIndexOf("\n", nBody.selectionStart - 1) + 1;
+  let end = v.indexOf("\n", start);
+  if (end < 0) end = v.length;
+  const line = v.slice(start, end);
+  if (!line.trim()) { msg("Type the heading first, then tap Heading."); return; }
+  nBody.setRangeText(isHeading(line) ? line.normalize("NFKC") : bold(line), start, end, "end");
+  nBody.focus();
+  lastLen = nBody.value.length;
+  saveNote();
+}
+function listMark(kind) {
+  const v = nBody.value, at = nBody.selectionStart, start = v.lastIndexOf("\n", at - 1) + 1;
+  const old = (v.slice(start).match(MARK) || [""])[0];
+  const prev = v.slice(0, Math.max(0, start - 1)).split("\n").pop().match(/^(\d+)\. /);
+  let mark = kind === "num" ? (prev && start ? Number(prev[1]) + 1 : 1) + ". " : kind;
+  if (kind === "☐ " && old === "☐ ") mark = "☑ ";
+  else if ((kind === "• " && old === "• ") || (kind === "num" && /\d/.test(old)) || (kind === "☐ " && old === "☑ ")) mark = "";
+  nBody.setRangeText(mark, start, start + old.length, "preserve");
+  const pos = Math.max(start + mark.length, at + mark.length - old.length);
+  nBody.focus();
+  nBody.setSelectionRange(pos, pos);
+  lastLen = nBody.value.length;
+  saveNote();
+}
+function shareNote(kind, share) {
+  if (!note || !(nTitle.value + nBody.value).trim()) { msg("Write something first."); return; }
+  const c = document.createElement("canvas"), g = c.getContext("2d"), rows = [];
+  let y = 150;
+  const add = (text, font, x, dot) => {
+    g.font = font;
+    let line = "";
+    const push = (t) => { rows.push({ t, font, x, y, dot }); dot = false; y += 54; };
+    for (const word of text.split(/(\s+)/)) {
+      for (const ch of g.measureText(word).width > 880 - x ? word : [word]) {
+        if (line && g.measureText(line + ch).width > 920 - x) { push(line.trimEnd()); line = ""; }
+        line += line || ch.trim() ? ch : "";
+      }
+    }
+    push(line);
+  };
+  add(nTitle.value || made(note.id), "48px sans-serif", 90);
+  if (!/\d[-\/ ]\d/.test(nTitle.value) && nTitle.value) add(made(note.id), "26px sans-serif", 90);
+  y += 30;
+  nBody.value.split("\n").forEach((line) => {
+    if (!line.trim()) { y += 30; return; }
+    if (isHeading(line)) { y += 10; add(line.normalize("NFKC"), "bold 36px sans-serif", 90); }
+    else if (line.startsWith("• ")) { add(line.slice(2), "32px sans-serif", 130, true); y += 14; }
+    else add(line, "32px sans-serif", 90);
+  });
+  c.width = 1000;
+  c.height = Math.max(900, y + 80);
+  g.fillStyle = "#fbf8f0"; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = "#d8d0c0"; g.lineWidth = 3; g.strokeRect(40, 40, 920, c.height - 80);
+  g.fillStyle = "#6b5a4a";
+  rows.forEach((r) => {
+    g.font = r.font; g.fillText(r.t, r.x, r.y);
+    if (r.dot) { g.beginPath(); g.arc(103, r.y - 11, 8, 0, 7); g.fill(); }
+  });
+  outCanvas(c, "note-" + note.id, kind, share);
+}
+</script>
 </body>
 </html>
