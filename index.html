@@ -1396,8 +1396,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         <span class="ico">◷</span>History
       </button>
       <button id="nav-reports" onclick="go('reportsPage')"><span class="ico">▤</span>Report</button>
-      <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
       <button id="nav-memo" onclick="openMemo()"><span class="ico">✎</span>Notes</button>
+      <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
     </nav>
     <script>
       function ask(text, onYes) {
@@ -4446,7 +4446,7 @@ function onBiometric(ok) {
 <button id="mToday" onclick="todayNote()">Today</button><button id="mAdd" onclick="openNote()" aria-label="New note">+</button>
 </div>
 <div id="mEdit" class="hidden">
-<div id="mTop"><button onclick="closeNote()" aria-label="Back">←</button><span></span><button data-e="undo" aria-label="Undo">↶</button><button data-e="redo" aria-label="Redo">↷</button><button onclick="doneNote()" aria-label="Done">✓</button><button onclick="mMenu.classList.toggle('hidden')" aria-label="More">⋮</button></div>
+<div id="mTop"><button onclick="closeNote()" aria-label="Back">←</button><span></span><button data-e="undo" aria-label="Undo">↶</button><button data-e="redo" aria-label="Redo">↷</button><button onclick="doneNote()" aria-label="Done">✓</button><button onclick="shareMenu()" aria-label="Share">↗</button><button onclick="mMenu.classList.toggle('hidden')" aria-label="More">⋮</button></div>
 <div id="mMenu" class="hidden" onclick="this.classList.add('hidden')"><button id="mTot" onclick="totalMode()">Total</button><button id="mPin" onclick="togglePin()">Pin</button><button onclick="copyNote()">Copy as new</button><button id="mHide" onclick="toggleHidden()">Hide</button><button onclick="shareNote('png',true)">Share picture</button><button onclick="shareNote('pdf',true)">Share PDF</button><button onclick="shareNote('png',false)">Save picture</button><button id="mRestore" onclick="restoreNote()">Restore</button><button onclick="deleteNote()">Delete</button></div>
 <input id="nTitle" placeholder="Title" oninput="saveNote()">
 <div class="mmeta"><span id="nDate"></span><select id="nFolder" onchange="saveNote()"></select></div>
@@ -4781,7 +4781,7 @@ function showNote(n) {
   totalMode(false);
   markInNote();
   mList.classList.add("hidden");
-  mEdit.classList.remove("hidden");
+  mEdit.classList.remove("hidden", "typing");
   document.body.classList.add("noting");
 }
 const newNote = (extra) => ({ id: Date.now(), edited: Date.now(), title: "", body: "", folder: typeof folder === "number" ? folder : 0, hidden: folder === "hidden", ...extra });
@@ -4850,6 +4850,26 @@ function restoreNote() {
   note.edited = Date.now();
   closeNote();
 }
+function shareMenu() {
+  const item = (label, kind, share) => {
+    const b = el("button", label);
+    b.onclick = () => { mSheet.classList.add("hidden"); shareNote(kind, share); };
+    return b;
+  };
+  mSheet.firstElementChild.replaceChildren(el("b", "Share note"), item("Share as picture", "png", true), item("Share as PDF", "pdf", true), item("Save picture", "png", false));
+  mSheet.classList.remove("hidden");
+}
+/* reading shows Share; typing shows Undo, Redo, Done and the tools */
+const typing = () => mEdit.classList.toggle("typing", document.activeElement === nBody || document.activeElement === nTitle);
+mEdit.addEventListener("focusin", typing);
+mEdit.addEventListener("focusout", () => setTimeout(typing, 50));
+let tallest = 0, keyboardUp = false;
+if (window.visualViewport) visualViewport.addEventListener("resize", () => {
+  tallest = Math.max(tallest, visualViewport.height);
+  const up = tallest - visualViewport.height > 150;
+  if (keyboardUp && !up && mEdit.classList.contains("typing")) document.activeElement.blur();
+  keyboardUp = up;
+});
 function doneNote() {
   if (!tView.classList.contains("hidden")) return totalMode(false);
   document.activeElement.blur();
@@ -4893,6 +4913,7 @@ function totalMode(on = tView.classList.contains("hidden")) {
   [nBody, mTools].forEach((x) => x.classList.toggle("hidden", on));
   [tView, tSum].forEach((x) => x.classList.toggle("hidden", !on));
   mTot.textContent = on ? "Stop total" : "Total";
+  mEdit.classList.toggle("totaling", on);
   mMenu.classList.add("hidden");
   if (!on) return;
   nBody.blur();
@@ -5141,5 +5162,15 @@ body.noting #memo{background:#fff}
 #mSheet label input,#mSheet label span select{width:auto}
 #mSheet label span{display:flex;gap:6px}
 </style>
+<style>
+#mEdit:not(.typing) #mTop [data-e],#mEdit:not(.typing):not(.totaling) #mTop [aria-label="Done"],#mEdit:not(.typing) #mTools{display:none!important}
+#mEdit.typing #mTop [aria-label="Share"],#mEdit.totaling #mTop [aria-label="Share"]{display:none}
+</style>
+<script>
+/* a tap outside the ⋮ menu closes it */
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest('#mMenu, [aria-label="More"]')) mMenu.classList.add("hidden");
+}, true);
+</script>
 </body>
 </html>
