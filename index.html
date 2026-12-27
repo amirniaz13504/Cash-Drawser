@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no, interactive-widget=resizes-content"
     />
     <meta name="theme-color" content="#f8fbf9" />
     <title>Cash Drawer Manager</title>
@@ -4439,20 +4439,27 @@ function onBiometric(ok) {
 </script>
 <div id="memo" class="hidden">
 <div id="mList">
-<h2>Notes</h2><input id="mFind" placeholder="Search notes" oninput="drawMemo()">
+<h2>Notes</h2><input id="mFind" placeholder="Search notes" oninput="shown=60;drawMemo()">
+<div class="mbar"><input type="date" id="mWhen" onchange="drawMemo()"><label><input type="checkbox" id="mMonth" onchange="drawMemo()"> Whole month</label><button onclick="mWhen.value='';drawMemo()">Clear date</button></div>
 <div id="mFolders"></div><div id="mCards"></div>
-<button id="mAdd" onclick="openNote()" aria-label="New note">+</button>
+<button id="mToday" onclick="todayNote()">Today</button><button id="mAdd" onclick="openNote()" aria-label="New note">+</button>
 </div>
 <div id="mEdit" class="hidden">
-<div class="mbar"><button onclick="closeNote()">‹ Back</button><span></span><button onclick="shareNote('png',true)">Picture</button><button onclick="shareNote('pdf',true)">PDF</button><button onclick="shareNote('png',false)">Save</button><button id="mHide" onclick="toggleHidden()">Hide</button><button onclick="deleteNote()">Delete</button></div>
+<div id="mTop"><button onclick="closeNote()" aria-label="Back">←</button><span></span><button data-e="undo" aria-label="Undo">↶</button><button data-e="redo" aria-label="Redo">↷</button><button onclick="doneNote()" aria-label="Done">✓</button><button onclick="mMenu.classList.toggle('hidden')" aria-label="More">⋮</button></div>
+<div id="mMenu" class="hidden" onclick="this.classList.add('hidden')"><button id="mTot" onclick="totalMode()">Total</button><button id="mPin" onclick="togglePin()">Pin</button><button onclick="copyNote()">Copy as new</button><button id="mHide" onclick="toggleHidden()">Hide</button><button onclick="shareNote('png',true)">Share picture</button><button onclick="shareNote('pdf',true)">Share PDF</button><button onclick="shareNote('png',false)">Save picture</button><button id="mRestore" onclick="restoreNote()">Restore</button><button onclick="deleteNote()">Delete</button></div>
 <input id="nTitle" placeholder="Title" oninput="saveNote()">
 <div class="mmeta"><span id="nDate"></span><select id="nFolder" onchange="saveNote()"></select></div>
-<textarea id="nBody" placeholder="Start typing"></textarea>
-<div class="mbar"><button onclick="heading()"><b>Heading</b></button><button onclick="listMark('num')">1. Numbers</button><button onclick="listMark('• ')">• Dots</button><button onclick="listMark('☐ ')">☐ Checklist</button></div>
+<div id="nBody" contenteditable="true"></div>
+<div id="tView" class="hidden"></div><div id="tSum" class="hidden"></div>
+<div id="mTools">
+<div class="tmain"><button data-m="☐ " aria-label="Checklist">☑</button><button data-m="• " aria-label="Dots">•≡</button><button data-m="num" aria-label="Numbers">1≡</button><button data-t="1" aria-label="Text style">T</button></div>
+<div class="tmore hidden"><button data-c="hiliteColor" data-v="#ffe680">Mark</button><button data-c="fontSize" data-v="6">H<sub>1</sub></button><button data-c="fontSize" data-v="5">H<sub>2</sub></button><button data-c="fontSize" data-v="4">H<sub>3</sub></button><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="underline"><u>U</u></button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-c="fontSize" data-v="3">Normal</button><button data-c="fontSize" data-v="2">Small</button><button data-t="0" aria-label="Close">✕</button></div>
 </div>
+</div>
+<div id="mSheet" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')"><div></div></div>
 </div>
 <style>
-#memo:not(.hidden){position:fixed;inset:0;z-index:850;background:#f6f6f4;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 0}
+#memo:not(.hidden){box-sizing:border-box;position:fixed;inset:0;z-index:850;background:#f6f6f4;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 0}
 body.memo nav{z-index:860}
 body.noting nav{display:none}
 #mList{overflow:auto;padding-bottom:170px;height:100%}
@@ -4471,14 +4478,82 @@ body.noting nav{display:none}
 .mbar button{border:0;border-radius:10px;background:#e9e9e5;color:#222;padding:10px;font-size:13px}
 .mmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#777}
 .mmeta select{width:auto;max-width:45%}
-#nBody{flex:1;min-height:0;resize:none;margin-top:8px;font-size:16px;line-height:1.7}
+#nBody,#tView{flex:1;min-height:0;overflow:auto;margin-top:8px;padding:12px;background:#fff;color:#222;border-radius:12px;font-size:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;user-select:text;-webkit-user-select:text}
+#mTools{display:flex;gap:6px;overflow-x:auto;padding:8px 0;flex:none}
+#mTools button{flex:none;border:0;border-radius:10px;background:#e9e9e5;color:#222;padding:11px 13px}
+#tView .num{background:#eef3f1;border-radius:6px;padding:2px 4px}
+#tView .pick{background:#17806b;color:#fff}
+#tSum{padding:14px;text-align:center;font-weight:800;font-size:18px;color:#17806b}
+#mToday{position:fixed;right:20px;bottom:165px;border:0;border-radius:20px;padding:11px 16px;background:#fff;color:#8a5d00;font-weight:800;box-shadow:0 3px 10px #0002}
+#mSheet:not(.hidden){position:fixed;inset:0;z-index:20;background:#0006;display:flex;align-items:flex-end}
+#mSheet>div{width:100%;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px 90px;display:flex;flex-direction:column;color:#222}
+#mSheet button{border:0;background:transparent;text-align:left;padding:13px 6px;font-size:16px;color:#222}
+#mWhen{width:auto;flex:1}
+#memo font[size="6"]{font-weight:800}
 </style>
 <script>
-let folder = "all", note = null, saveTimer, lastLen = 0, hiddenOpen = false, shown = 60;
+let folder = "all", note = null, saveTimer, hiddenOpen = false, shown = 60, lastHtml = "";
 const memoData = () => (data.memo = data.memo || { folders: [], items: [] });
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
 const made = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const dstr = (t) => { const d = new Date(t); return [d.getDate(), d.getMonth() + 1].map((x) => String(x).padStart(2, "0")).join("-") + "-" + d.getFullYear(); };
+const MARK = /^(\d+\. |• |☐ |☑ )/;
+
+/* formatting: keep only safe tags and styles */
+function clean(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  [...doc.body.querySelectorAll("*")].forEach((x) => {
+    if (/^(SCRIPT|STYLE|IFRAME|OBJECT)$/.test(x.tagName)) return x.remove();
+    if (!/^(DIV|P|BR|B|STRONG|I|EM|U|FONT|SPAN)$/.test(x.tagName)) return x.replaceWith(...x.childNodes);
+    [...x.attributes].forEach((a) => {
+      if (a.name === "style") {
+        const keep = ["text-align", "background-color", "font-size", "font-weight", "font-style", "text-decoration", "text-decoration-line"]
+          .map((k) => [k, x.style.getPropertyValue(k)]).filter((p) => p[1] && !/url/i.test(p[1])).map((p) => p.join(":")).join(";");
+        x.setAttribute("style", keep);
+      } else if (!(a.name === "size" && /^[1-7]$/.test(a.value)) && !(a.name === "align" && /^(left|center|right)$/.test(a.value))) x.removeAttribute(a.name);
+    });
+  });
+  return doc.body.innerHTML;
+}
+function plainToHtml(body) {
+  return (body || "").split("\n").map((line) => {
+    const head = /[\u{1D5D4}-\u{1D607}\u{1D7EC}-\u{1D7F5}]/u.test(line);
+    const d = el("div", head ? "" : line);
+    if (head) { const f = el("font", ""); f.size = 6; f.append(el("b", line.normalize("NFKC"))); d.append(f); }
+    if (!line) d.append(el("br", ""));
+    return d.outerHTML;
+  }).join("");
+}
+function readLines(root) {
+  const lines = [];
+  let cur = null;
+  const flush = () => { if (cur) lines.push(cur); cur = null; };
+  const walk = (n, s) => {
+    if (n.nodeType === 3) { (cur = cur || { align: s.align, runs: [] }).runs.push({ ...s, t: n.textContent }); return; }
+    if (n.nodeType !== 1) return;
+    if (n.tagName === "BR") { cur = cur || { align: s.align, runs: [] }; if (n.nextSibling) flush(); return; }
+    const c = { ...s }, t = n.tagName, st = n.style;
+    if (t === "B" || t === "STRONG" || st.fontWeight === "bold") c.b = true;
+    if (t === "I" || t === "EM" || st.fontStyle === "italic") c.i = true;
+    if (t === "U" || /underline/.test(st.textDecoration)) c.u = true;
+    if (st.backgroundColor && st.backgroundColor !== "transparent") c.hl = st.backgroundColor;
+    if (n.size) c.size = Number(n.size);
+    if (c.size >= 6) c.b = true;
+    c.align = st.textAlign || n.getAttribute("align") || c.align;
+    const block = t === "DIV" || t === "P";
+    if (block) flush();
+    n.childNodes.forEach((k) => walk(k, c));
+    if (block) flush();
+  };
+  root.childNodes.forEach((k) => walk(k, { align: "left", size: 3 }));
+  flush();
+  return lines;
+}
+const textOf = (root) => readLines(root).map((l) => l.runs.map((r) => r.t).join("").replace(/\u00a0/g, " ")).join("\n").replace(/\n+$/, "");
+
 function openMemo() {
+  const m = memoData();
+  m.items = m.items.filter((n) => !n.deleted || Date.now() - n.deleted < 30 * 864e5);
   memo.classList.remove("hidden");
   document.body.classList.add("memo");
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.id === "nav-memo"));
@@ -4486,46 +4561,78 @@ function openMemo() {
 }
 const goBeforeMemo = go;
 go = function (page) {
-  if (note) closeNote();
   lockHidden();
+  if (note) closeNote();
+  mSheet.classList.add("hidden");
   memo.classList.add("hidden");
   document.body.classList.remove("memo");
   document.getElementById("nav-memo").classList.remove("active");
   goBeforeMemo(page);
 };
-function folderButton(label, id) {
+function chip(label, id) {
   const b = el("button", label);
   b.className = folder === id ? "on" : "";
   b.onclick = () => { folder = id; shown = 60; drawMemo(); };
   return b;
 }
+function hold(b, f) {
+  let t, held = false;
+  const stop = () => clearTimeout(t);
+  b.onpointerdown = () => { held = false; t = setTimeout(() => { held = true; folderMenu(f); }, 500); };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+  b.oncontextmenu = (e) => e.preventDefault();
+  const tap = b.onclick;
+  b.onclick = () => { if (!held) tap(); };
+}
+function folderMenu(f) {
+  const m = memoData(), box = mSheet.firstElementChild;
+  const move = (to) => {
+    const from = m.folders.indexOf(f);
+    m.folders.splice(from, 1);
+    m.folders.splice(Math.max(0, Math.min(m.folders.length, to(from))), 0, f);
+  };
+  const item = (label, run) => {
+    const b = el("button", label);
+    b.onclick = () => { mSheet.classList.add("hidden"); run(); persist(); drawMemo(); };
+    return b;
+  };
+  const del = item("Delete folder", () => {});
+  del.style.color = "#b42318";
+  del.onclick = () => {
+    mSheet.classList.add("hidden");
+    ask("Delete this folder? Its notes stay in All.", () => {
+      m.folders = m.folders.filter((x) => x !== f);
+      m.items.forEach((n) => { if (n.folder === f.id) n.folder = 0; });
+      if (folder === f.id) folder = "all";
+      persist(); drawMemo();
+    });
+  };
+  const ren = el("button", "Rename");
+  ren.onclick = () => { mSheet.classList.add("hidden"); nameFolder(f.id); };
+  box.replaceChildren(el("b", f.name), ren, item("Move to first", () => move(() => 0)), item("Move left", () => move((i) => i - 1)),
+    item("Move right", () => move((i) => i + 1)), item("Move to last", () => move(() => m.folders.length)), del);
+  mSheet.classList.remove("hidden");
+}
 function drawMemo() {
   const m = memoData();
-  const bar = [folderButton("All", "all"), ...m.folders.map((f) => folderButton(f.name, f.id))];
+  const bar = [chip("All", "all")];
+  m.folders.forEach((f) => { const b = chip(f.name, f.id); hold(b, f); bar.push(b); });
   const plus = el("button", "+ Folder");
   plus.onclick = () => nameFolder();
-  bar.push(plus);
-  if (folder === "hidden") {
-    const tag = el("button", "🔒 Hidden notes");
-    tag.className = "on";
-    bar.push(tag);
-  }
-  if (folder !== "all" && folder !== "hidden") {
-    const ren = el("button", "Rename"), del = el("button", "Delete folder");
-    ren.onclick = () => nameFolder(folder);
-    del.onclick = () => ask("Delete this folder? Its notes stay in All.", () => {
-      m.folders = m.folders.filter((f) => f.id !== folder);
-      m.items.forEach((n) => { if (n.folder === folder) n.folder = 0; });
-      folder = "all"; persist(); drawMemo();
-    });
-    bar.push(ren, del);
-  }
+  bar.push(plus, chip("🗑 Bin", "bin"));
+  if (folder === "hidden") bar.unshift(chip("🔒 Hidden notes", "hidden"));
   mFolders.replaceChildren(...bar);
   const q = mFind.value.trim().toLowerCase();
-  const list = m.items.filter((n) => (folder === "hidden" ? n.hidden : !n.hidden && (folder === "all" || n.folder === folder)) && (n.title + "\n" + n.body).normalize("NFKC").toLowerCase().includes(q)).sort((a, b) => b.edited - a.edited);
+  let day = mWhen.value.split("-").reverse().join("-");
+  if (day && mMonth.checked) day = day.slice(3);
+  const list = m.items.filter((n) =>
+    (folder === "bin" ? n.deleted && (!n.hidden || hiddenOpen) : !n.deleted && (folder === "hidden" ? n.hidden : !n.hidden && (folder === "all" || n.folder === folder))) &&
+    (!day || dstr(n.id).endsWith(day) || (n.title || "").includes(day)) &&
+    (!q || (n.title + "\n" + n.body).normalize("NFKC").toLowerCase().includes(q)))
+    .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.edited - a.edited);
   mCards.replaceChildren(...list.slice(0, shown).map((n) => {
     const card = el("div", "");
-    card.append(el("b", n.title || "Untitled"), el("p", n.body.slice(0, 200)), el("small", made(n.id)));
+    card.append(el("b", (n.pin ? "📌 " : "") + (n.title || "Untitled")), el("p", (n.body || "").slice(0, 200)), el("small", made(n.id)));
     card.onclick = () => openNote(n.id);
     return card;
   }));
@@ -4534,69 +4641,76 @@ function drawMemo() {
     more.onclick = () => { shown += 60; drawMemo(); };
     mCards.append(more);
   }
-  if (!list.length) mCards.append(el("small", "No notes here yet. Tap + to write one."));
+  if (!list.length) mCards.append(el("small", folder === "bin" ? "Recycle bin is empty." : "No notes here."));
 }
-function openHidden() {
-  if (hiddenOpen) { folder = "hidden"; shown = 60; drawMemo(); return; }
-  if (!getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
-  const box = el("div", ""), input = el("input", ""), ok = el("button", "Open"), cancel = el("button", "Cancel");
+function smallForm(props, label, run) {
+  const box = el("div", ""), input = Object.assign(el("input", ""), props), ok = el("button", label), cancel = el("button", "Cancel");
   box.className = "mbar";
-  Object.assign(input, { type: "password", inputMode: "numeric", maxLength: 4, placeholder: "PIN" });
-  ok.onclick = () => {
-    if (code(input.value) !== getPin()) { msg("Wrong PIN."); return; }
-    hiddenOpen = true;
-    openHidden();
-  };
+  ok.onclick = () => run(input.value.trim());
   cancel.onclick = drawMemo;
   box.append(input, ok, cancel);
   mFolders.replaceChildren(box);
   input.focus();
+}
+function nameFolder(id) {
+  const m = memoData(), old = m.folders.find((f) => f.id === id);
+  smallForm({ placeholder: "Folder name", value: old ? old.name : "" }, "Save folder", (name) => {
+    if (!name) return;
+    if (old) old.name = name;
+    else { folder = Date.now(); m.folders.push({ id: folder, name }); }
+    persist(); drawMemo();
+  });
+}
+function openHidden() {
+  if (hiddenOpen) { folder = "hidden"; shown = 60; drawMemo(); return; }
+  if (!getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
+  smallForm({ type: "password", inputMode: "numeric", maxLength: 4, placeholder: "PIN" }, "Open", (v) => {
+    if (code(v) !== getPin()) { msg("Wrong PIN."); return; }
+    hiddenOpen = true;
+    openHidden();
+  });
 }
 function lockHidden() {
   if (note && note.hidden) closeNote();
   hiddenOpen = false;
   if (folder === "hidden") { folder = "all"; drawMemo(); }
 }
-function toggleHidden() {
-  if (!note.hidden && !getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
-  if (!(nTitle.value + nBody.value).trim()) { msg("Write something first."); return; }
-  saveNote();
-  note.hidden = !note.hidden;
-  note.edited = Date.now();
-  msg(note.hidden ? "Note moved to Hidden." : "Note is visible again.");
-  closeNote();
-}
-function nameFolder(id) {
-  const m = memoData(), old = m.folders.find((f) => f.id === id);
-  const box = el("div", ""), input = el("input", ""), ok = el("button", "Save folder"), cancel = el("button", "Cancel");
-  box.className = "mbar";
-  input.placeholder = "Folder name";
-  input.value = old ? old.name : "";
-  ok.onclick = () => {
-    const name = input.value.trim();
-    if (!name) return;
-    if (old) old.name = name;
-    else { folder = Date.now(); m.folders.push({ id: folder, name }); }
-    persist(); drawMemo();
-  };
-  cancel.onclick = drawMemo;
-  box.append(input, ok, cancel);
-  mFolders.replaceChildren(box);
-  input.focus();
-}
-function openNote(id) {
+function showNote(n) {
   const m = memoData();
-  note = m.items.find((n) => n.id === id) || { id: Date.now(), edited: Date.now(), title: "", body: "", folder: typeof folder === "number" ? folder : 0, hidden: folder === "hidden" };
-  mHide.textContent = note.hidden ? "Unhide" : "Hide";
-  nTitle.value = note.title;
-  nBody.value = note.body;
-  lastLen = note.body.length;
-  nDate.textContent = "Made " + made(note.id);
+  note = n;
+  nTitle.value = n.title;
+  nBody.innerHTML = n.html ? clean(n.html) : plainToHtml(n.body);
+  if (!nBody.innerHTML) nBody.innerHTML = "<div><br></div>";
+  lastHtml = nBody.innerHTML;
+  nDate.textContent = "Made " + made(n.id);
   nFolder.replaceChildren(new Option("No folder", 0), ...m.folders.map((f) => new Option(f.name, f.id)));
-  nFolder.value = note.folder;
+  nFolder.value = n.folder;
+  mPin.textContent = n.pin ? "Unpin" : "Pin";
+  mHide.textContent = n.hidden ? "Unhide" : "Hide";
+  mRestore.classList.toggle("hidden", !n.deleted);
+  totalMode(false);
   mList.classList.add("hidden");
   mEdit.classList.remove("hidden");
   document.body.classList.add("noting");
+}
+const newNote = (extra) => ({ id: Date.now(), edited: Date.now(), title: "", body: "", folder: typeof folder === "number" ? folder : 0, hidden: folder === "hidden", ...extra });
+function openNote(id) {
+  showNote(memoData().items.find((n) => n.id === id) || newNote());
+}
+function todayNote() {
+  const title = dstr(Date.now());
+  if (folder === "bin") folder = "all";
+  const found = memoData().items.find((n) => !n.deleted && n.title === title && !!n.hidden === (folder === "hidden") && (typeof folder !== "number" || n.folder === folder));
+  showNote(found || newNote({ title }));
+  if (!found) { memoData().items.push(note); persist(); }
+}
+function copyNote() {
+  saveNote();
+  const copy = newNote({ title: dstr(Date.now()), body: note.body, html: note.html, folder: note.folder, hidden: note.hidden });
+  memoData().items.push(copy);
+  persist();
+  showNote(copy);
+  msg("Copied. You are now in the new note.");
 }
 function writeNote() {
   clearTimeout(saveTimer);
@@ -4605,9 +4719,15 @@ function writeNote() {
 }
 function saveNote() {
   if (!note) return;
-  const next = { title: nTitle.value, body: nBody.value, folder: Number(nFolder.value) };
-  if (next.title === note.title && next.body === note.body && next.folder === note.folder) return;
-  Object.assign(note, next, { edited: Date.now() });
+  const html = nBody.innerHTML, folderId = Number(nFolder.value);
+  if (nTitle.value === note.title && folderId === note.folder && html === lastHtml) return;
+  if (html !== lastHtml) {
+    note.body = textOf(nBody);
+    if (/<(b|i|u|font|strong|em|span)\b|text-align|align=/.test(html)) note.html = clean(html);
+    else delete note.html;
+    lastHtml = html;
+  }
+  Object.assign(note, { title: nTitle.value, folder: folderId, edited: Date.now() });
   const m = memoData();
   if (!m.items.includes(note)) m.items.push(note);
   clearTimeout(saveTimer);
@@ -4616,7 +4736,7 @@ function saveNote() {
 function closeNote() {
   saveNote();
   const m = memoData();
-  if (note && !note.title.trim() && !note.body.trim()) m.items = m.items.filter((n) => n !== note);
+  if (note && !note.title.trim() && !(note.body || "").trim()) m.items = m.items.filter((n) => n !== note);
   note = null;
   writeNote();
   mEdit.classList.add("hidden");
@@ -4625,105 +4745,218 @@ function closeNote() {
   drawMemo();
 }
 function deleteNote() {
-  ask("Delete this note?", () => {
-    const m = memoData();
-    m.items = m.items.filter((n) => n !== note);
-    nTitle.value = nBody.value = "";
+  const forever = !!note.deleted;
+  ask(forever ? "Delete this note forever?" : "Move this note to the recycle bin for 30 days?", () => {
+    saveNote();
+    if (forever) memoData().items = memoData().items.filter((n) => n !== note);
+    else note.deleted = Date.now();
     note = null;
     closeNote();
   });
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (saveTimer) writeNote(); lockHidden(); });
-const MARK = /^(\d+\. |• |☐ |☑ )/;
-nBody.addEventListener("input", () => {
-  const at = nBody.selectionStart, v = nBody.value;
-  if (v.length === lastLen + 1 && v[at - 1] === "\n") {
-    const start = v.lastIndexOf("\n", at - 2) + 1, line = v.slice(start, at - 1), mark = (line.match(MARK) || [""])[0];
-    if (mark && line === mark) nBody.setRangeText("", start, at, "end");
-    else if (mark) nBody.setRangeText(/\d/.test(mark) ? parseInt(mark) + 1 + ". " : mark === "• " ? "• " : "☐ ", at, at, "end");
-  }
-  else if (v.length === lastLen + 1 && v[at - 1] === "=") {
-    const answer = calc(v.slice(v.lastIndexOf("\n", at - 2) + 1, at - 1));
-    if (answer !== null) nBody.setRangeText(answer, at, at, "end");
-  }
-  lastLen = nBody.value.length;
+function restoreNote() {
+  delete note.deleted;
+  note.edited = Date.now();
+  closeNote();
+}
+function doneNote() {
+  if (!tView.classList.contains("hidden")) return totalMode(false);
+  document.activeElement.blur();
+  saveNote();
+}
+mTop.addEventListener("mousedown", (e) => e.preventDefault());
+mTop.addEventListener("click", (e) => {
+  const c = e.target.dataset.e;
+  if (!c || !tView.classList.contains("hidden")) return;
+  nBody.focus();
+  document.execCommand(c);
   saveNote();
 });
+/* keep the tools just above the keyboard */
+function fitMemo() {
+  const v = window.visualViewport;
+  if (!v) return;
+  memo.style.top = v.offsetTop + "px";
+  memo.style.height = v.height + "px";
+  memo.style.bottom = "auto";
+}
+if (window.visualViewport) ["resize", "scroll"].forEach((n) => visualViewport.addEventListener(n, fitMemo));
+document.addEventListener("focusin", () => setTimeout(fitMemo, 300));
+function togglePin() {
+  saveNote();
+  note.pin = !note.pin;
+  mPin.textContent = note.pin ? "Unpin" : "Pin";
+  if (memoData().items.includes(note)) persist();
+}
+function toggleHidden() {
+  if (!note.hidden && !getPin()) { msg("Set a PIN first: Settings, Security, PIN lock."); return; }
+  if (!(nTitle.value + nBody.textContent).trim()) { msg("Write something first."); return; }
+  saveNote();
+  note.hidden = !note.hidden;
+  msg(note.hidden ? "Note moved to Hidden." : "Note is visible again.");
+  closeNote();
+}
+
+/* tap numbers to add them; the note is not changed */
+function totalMode(on = tView.classList.contains("hidden")) {
+  [nBody, mTools].forEach((x) => x.classList.toggle("hidden", on));
+  [tView, tSum].forEach((x) => x.classList.toggle("hidden", !on));
+  mTot.textContent = on ? "Stop total" : "Total";
+  mMenu.classList.add("hidden");
+  if (!on) return;
+  nBody.blur();
+  tView.innerHTML = clean(nBody.innerHTML);
+  const walker = document.createTreeWalker(tView, NodeFilter.SHOW_TEXT), texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  texts.forEach((t) => {
+    const parts = t.textContent.split(/(\d+(?:,\d+)*(?:\.\d+)?)/);
+    t.replaceWith(...parts.map((p, i) => (i % 2 ? Object.assign(el("span", p), { className: "num" }) : p)));
+  });
+  tSum.textContent = "Tap numbers to add them";
+}
+tView.onclick = (e) => {
+  if (!e.target.classList.contains("num")) return;
+  e.target.classList.toggle("pick");
+  const picked = [...tView.querySelectorAll(".pick")];
+  const sum = picked.reduce((a, x) => a + Number(x.textContent.replace(/,/g, "")), 0);
+  tSum.textContent = picked.length + " selected · Total: " + (Math.round(sum * 100) / 100).toLocaleString("en-US");
+};
+
+/* writing */
+function curLine() {
+  let n = getSelection().anchorNode;
+  if (!n || !nBody.contains(n) || n === nBody) return null;
+  while (n.parentNode !== nBody) n = n.parentNode;
+  return n;
+}
+function listMark(kind) {
+  nBody.focus();
+  const line = curLine(), text = line ? line.textContent : "";
+  const old = (text.match(MARK) || [""])[0];
+  const prev = line && line.previousSibling && line.previousSibling.textContent.match(/^(\d+)\. /);
+  let mark = kind === "num" ? (prev ? Number(prev[1]) + 1 : 1) + ". " : kind;
+  if (kind === "☐ " && old === "☐ ") mark = "☑ ";
+  else if ((kind === "• " && old === "• ") || (kind === "num" && /\d/.test(old)) || (kind === "☐ " && old === "☑ ")) mark = "";
+  if (line) {
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), first = walker.nextNode(), r = document.createRange();
+    if (first) { r.setStart(first, 0); r.setEnd(first, Math.min(old.length, first.length)); }
+    else { r.setStart(line, 0); r.collapse(true); }
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  }
+  if (mark) document.execCommand("insertText", false, mark);
+  else if (old) document.execCommand("delete");
+  saveNote();
+}
+nBody.addEventListener("input", (e) => {
+  const line = curLine();
+  if (line && (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak")) {
+    const big = line.previousSibling && line.previousSibling.querySelector?.('font[size="4"],font[size="5"],font[size="6"]');
+    if (big && !line.textContent) {
+      line.innerHTML = "<br>";
+      getSelection().collapse(line, 0);
+    }
+    const prev = line.previousSibling, text = prev ? prev.textContent : "", mark = (text.match(MARK) || [""])[0];
+    if (mark && text === mark) prev.innerHTML = "<br>";
+    else if (mark && !line.textContent.match(MARK)) document.execCommand("insertText", false, /\d/.test(mark) ? parseInt(mark) + 1 + ". " : mark === "• " ? "• " : "☐ ");
+  } else if (line && e.data && e.data.endsWith("=")) {
+    const r = getSelection().getRangeAt(0).cloneRange();
+    r.setStart(line, 0);
+    const answer = calc(r.toString().slice(0, -1));
+    if (answer !== null) document.execCommand("insertText", false, answer);
+  }
+  saveNote();
+});
+nBody.addEventListener("paste", (e) => {
+  e.preventDefault();
+  document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+});
+mTools.addEventListener("mousedown", (e) => e.preventDefault());
+mTools.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.t) { mTools.children[0].classList.toggle("hidden", b.dataset.t === "1"); mTools.children[1].classList.toggle("hidden", b.dataset.t !== "1"); return; }
+  if (b.dataset.m) return listMark(b.dataset.m);
+  nBody.focus();
+  document.execCommand("styleWithCSS", false, b.dataset.c === "hiliteColor");
+  document.execCommand(b.dataset.c, false, b.dataset.v);
+  saveNote();
+});
+document.execCommand("defaultParagraphSeparator", false, "div");
 function calc(line) {
-  const part = line.split(/\.{2,}/).pop().match(/[\d.,+\-*/×÷() ]+$/);
+  const part = line.replace(/\u00a0/g, " ").split(/\.{2,}/).pop().match(/[\d.,+\-*/×÷() ]+$/);
   if (!part) return null;
   const sum = part[0].trim().replace(/,/g, "").replace(/×/g, "*").replace(/÷/g, "/").replace(/\b0+(?=\d)/g, "");
   if (!/[\d)] *[+\-*/] *[\d(]/.test(sum) || /\*\*|\/\//.test(sum)) return null;
   try {
     const n = Function('"use strict";return (' + sum + ")")();
     return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : null;
-  } catch (e) {
-    return null;
-  }
+  } catch (e) { return null; }
 }
-const isHeading = (t) => /[\u{1D5D4}-\u{1D607}\u{1D7EC}-\u{1D7F5}]/u.test(t);
-const bold = (t) => t.replace(/[A-Za-z0-9]/g, (c) => String.fromCodePoint(c.charCodeAt(0) + (c >= "a" ? 0x1d5ee - 97 : c >= "A" ? 0x1d5d4 - 65 : 0x1d7ec - 48)));
-function heading() {
-  const v = nBody.value, start = v.lastIndexOf("\n", nBody.selectionStart - 1) + 1;
-  let end = v.indexOf("\n", start);
-  if (end < 0) end = v.length;
-  const line = v.slice(start, end);
-  if (!line.trim()) { msg("Type the heading first, then tap Heading."); return; }
-  nBody.setRangeText(isHeading(line) ? line.normalize("NFKC") : bold(line), start, end, "end");
-  nBody.focus();
-  lastLen = nBody.value.length;
-  saveNote();
-}
-function listMark(kind) {
-  const v = nBody.value, at = nBody.selectionStart, start = v.lastIndexOf("\n", at - 1) + 1;
-  const old = (v.slice(start).match(MARK) || [""])[0];
-  const prev = v.slice(0, Math.max(0, start - 1)).split("\n").pop().match(/^(\d+)\. /);
-  let mark = kind === "num" ? (prev && start ? Number(prev[1]) + 1 : 1) + ". " : kind;
-  if (kind === "☐ " && old === "☐ ") mark = "☑ ";
-  else if ((kind === "• " && old === "• ") || (kind === "num" && /\d/.test(old)) || (kind === "☐ " && old === "☑ ")) mark = "";
-  nBody.setRangeText(mark, start, start + old.length, "preserve");
-  const pos = Math.max(start + mark.length, at + mark.length - old.length);
-  nBody.focus();
-  nBody.setSelectionRange(pos, pos);
-  lastLen = nBody.value.length;
-  saveNote();
-}
+
 function shareNote(kind, share) {
-  if (!note || !(nTitle.value + nBody.value).trim()) { msg("Write something first."); return; }
-  const c = document.createElement("canvas"), g = c.getContext("2d"), rows = [];
-  let y = 150;
-  const add = (text, font, x, dot) => {
-    g.font = font;
-    let line = "";
-    const push = (t) => { rows.push({ t, font, x, y, dot }); dot = false; y += 54; };
-    for (const word of text.split(/(\s+)/)) {
-      for (const ch of g.measureText(word).width > 880 - x ? word : [word]) {
-        if (line && g.measureText(line + ch).width > 920 - x) { push(line.trimEnd()); line = ""; }
-        line += line || ch.trim() ? ch : "";
+  if (!note || !(nTitle.value + nBody.textContent).trim()) { msg("Write something first."); return; }
+  const c = document.createElement("canvas"), g = c.getContext("2d"), rows = [], SIZE = [0, 22, 26, 32, 36, 40, 48, 56];
+  const font = (r) => (r.i ? "italic " : "") + (r.b ? "bold " : "") + SIZE[r.size] + "px sans-serif";
+  let y = 130;
+  const lay = (line) => {
+    const runs = line.runs.map((r) => ({ ...r }));
+    const dot = runs.length && runs[0].t.startsWith("• ");
+    if (dot) runs[0].t = runs[0].t.slice(2);
+    const left = dot ? 130 : 90, max = 910 - left;
+    let row = [], w = 0, first = true;
+    const push = () => {
+      const h = Math.max(32, ...row.map((p) => SIZE[p.size]));
+      y += h * 0.5;
+      rows.push({ row, y, dot: dot && first, x: left + (line.align === "center" ? (max - w) / 2 : line.align === "right" ? max - w : 0) });
+      y += h; row = []; w = 0; first = false;
+    };
+    runs.forEach((r) => r.t.split(/(\s+)/).forEach((word) => {
+      if (!word) return;
+      g.font = font(r);
+      for (const piece of g.measureText(word).width > max ? word : [word]) {
+        const pw = g.measureText(piece).width;
+        if (row.length && w + pw > max) push();
+        row.push({ ...r, t: piece, w: pw }); w += pw;
       }
-    }
-    push(line);
+    }));
+    push();
   };
-  add(nTitle.value || made(note.id), "48px sans-serif", 90);
-  if (!/\d[-\/ ]\d/.test(nTitle.value) && nTitle.value) add(made(note.id), "26px sans-serif", 90);
+  lay({ align: "left", runs: [{ t: nTitle.value || made(note.id), size: 6 }] });
+  if (nTitle.value && !/\d[-\/ ]\d/.test(nTitle.value)) lay({ align: "left", runs: [{ t: made(note.id), size: 2 }] });
   y += 30;
-  nBody.value.split("\n").forEach((line) => {
-    if (!line.trim()) { y += 30; return; }
-    if (isHeading(line)) { y += 10; add(line.normalize("NFKC"), "bold 36px sans-serif", 90); }
-    else if (line.startsWith("• ")) { add(line.slice(2), "32px sans-serif", 130, true); y += 14; }
-    else add(line, "32px sans-serif", 90);
-  });
+  readLines(nBody).forEach(lay);
   c.width = 1000;
   c.height = Math.max(900, y + 80);
   g.fillStyle = "#fbf8f0"; g.fillRect(0, 0, c.width, c.height);
   g.strokeStyle = "#d8d0c0"; g.lineWidth = 3; g.strokeRect(40, 40, 920, c.height - 80);
-  g.fillStyle = "#6b5a4a";
   rows.forEach((r) => {
-    g.font = r.font; g.fillText(r.t, r.x, r.y);
-    if (r.dot) { g.beginPath(); g.arc(103, r.y - 11, 8, 0, 7); g.fill(); }
+    let x = r.x;
+    if (r.dot) { g.fillStyle = "#6b5a4a"; g.beginPath(); g.arc(103, r.y - 11, 8, 0, 7); g.fill(); }
+    r.row.forEach((p) => {
+      if (p.hl) { g.fillStyle = p.hl; g.fillRect(x, r.y - SIZE[p.size], p.w, SIZE[p.size] * 1.3); }
+      g.fillStyle = "#6b5a4a"; g.font = font(p); g.fillText(p.t, x, r.y);
+      if (p.u) g.fillRect(x, r.y + 5, p.w, 3);
+      x += p.w;
+    });
   });
   outCanvas(c, "note-" + note.id, kind, share);
 }
+/* formatting file from the old Xiaomi backup: only touches notes not edited since import */
+const restoreBeforeFormat = restoreText;
+restoreText = function (text) {
+  let x = null;
+  try { x = JSON.parse(text); } catch (e) {}
+  if (!x || !x.xiaomiFormat) return restoreBeforeFormat(text);
+  const map = new Map(x.xiaomiFormat.map((f) => [f.edited + "|" + f.title, f.html]));
+  let n = 0;
+  memoData().items.forEach((note) => {
+    const html = map.get(note.edited + "|" + note.title);
+    if (html && !note.html) { note.html = clean(html); n++; }
+  });
+  if (persist()) msg("Old formatting added to " + n + " notes. Nothing else was changed.");
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (saveTimer) writeNote(); lockHidden(); });
 </script>
 <div id="pullHint" class="hidden"></div>
 <style>#mList{overscroll-behavior:contain}#pullHint{text-align:center;color:#777;font-size:13px;padding:6px;order:-1}</style>
@@ -4756,6 +4989,9 @@ function appBack() {
   if (open("receiptDlg")) return hide("receiptDlg");
   if (open("xp")) return hide("xp");
   if (open("maker")) return hide("maker");
+  if (open("mSheet")) return hide("mSheet");
+  if (note && open("mMenu")) return hide("mMenu");
+  if (note && !tView.classList.contains("hidden")) { totalMode(false); return true; }
   if (open("memo")) {
     if (note) closeNote();
     else if (folder === "hidden") lockHidden();
@@ -4774,5 +5010,23 @@ function appBack() {
   return false;
 }
 </script>
+<style>
+#mEdit:not(.hidden){margin:0 -14px;padding:0 18px;background:#fff;color:#111;position:relative}
+body.noting #memo{background:#fff}
+#mTop{display:flex;align-items:center;gap:4px;flex:none}
+#mTop span{flex:1}
+#mTop button{border:0;background:transparent;color:#222;font-size:24px;padding:8px 11px}
+#mMenu:not(.hidden){position:absolute;right:12px;top:48px;z-index:5;display:flex;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0003;padding:6px;min-width:180px}
+#mMenu button{border:0;background:transparent;color:#222;text-align:left;padding:11px 14px;font-size:16px}
+#memo #nTitle{border:0!important;box-shadow:none!important;background:transparent!important;padding:6px 0!important;font-size:28px!important;color:#111}
+#memo #nFolder{border:0!important;box-shadow:none!important;background:transparent!important;min-height:0;padding:4px}
+#memo #nBody,#memo #tView{border:0;border-radius:0;box-shadow:none;margin:0;padding:14px 0 60px;background:#fff;color:#111;font-size:17px;line-height:1.55}
+#nBody div,#tView div{margin-bottom:14px}
+#nBody div div,#tView div div{margin-bottom:0}
+#memo font[size="6"]{font-size:24px}#memo font[size="5"]{font-size:21px;font-weight:700}#memo font[size="4"]{font-size:19px;font-weight:700}
+#memo #mTools{display:block;padding:4px 0 calc(8px + env(safe-area-inset-bottom,0px));overflow:visible}
+#mTools .tmain:not(.hidden),#mTools .tmore:not(.hidden){display:flex;overflow-x:auto;justify-content:space-between;gap:4px}
+#mTools button{background:transparent;font-size:21px;padding:10px 14px;white-space:nowrap}
+</style>
 </body>
 </html>
