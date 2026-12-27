@@ -1045,7 +1045,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         <div class="card">
           <div class="row">
             <h2 id="formTitle">Cash Received</h2>
-            <button class="btn light small" onclick="go('dashboard')">Back</button>
+            <button class="btn light small" onclick="goBack()">Back</button>
           </div>
           <label id="dateFieldLabel">Date<input type="text" id="entryDateDisplay" placeholder="Select date" readonly onclick="openEntryPicker('date')" /></label>
           <input type="date" id="entryDatePicker" class="picker-source" />
@@ -1114,7 +1114,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         <div class="card">
           <div class="row">
             <h2 id="changeTitle">Change Notes</h2>
-            <button class="btn light small" onclick="go('dashboard')">Back</button>
+            <button class="btn light small" onclick="goBack()">Back</button>
           </div>
           <p class="muted" style="font-size: 13px; margin: 0 0 8px">
             Exchange notes without changing the total cash in your drawer.
@@ -1250,7 +1250,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           <button class="tool-option" onclick="openLedger()">
             <span class="tool-icon">▤</span
             ><span class="tool-copy"
-              ><b>Customer Ledger</b
+              ><b>Name-wise Ledger</b
               ><small>View each customer's received and paid transactions</small></span
             ><span class="tool-arrow">›</span>
           </button>
@@ -1559,7 +1559,12 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       }
       function rcp(id) {
         const e = data.entries.find((x) => x.id === id);
-        return e && e.no ? String(e.no).padStart(4, "0") : String(id).slice(-6);
+        if (e && e.no) return series(e);
+        const c = (data.changes || []).find((x) => x.id === id);
+        return c && c.no ? "X-" + String(c.no).padStart(4, "0") : String(id).slice(-6);
+      }
+      function series(e) {
+        return (e.type === "in" ? "R-" : "P-") + String(e.no || 0).padStart(4, "0");
       }
       function persist() {
         try {
@@ -1753,8 +1758,24 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         if (page === "settingsPage") renderSettings();
       }
 
+      let origin = null;
+      function remember() {
+        const el = document.querySelector("#dashboard:not(.hidden),#historyPage:not(.hidden),#reportsPage:not(.hidden),#toolsPage:not(.hidden),#settingsPage:not(.hidden)");
+        if (el) origin = { page: el.id, y: window.scrollY, date: document.getElementById("reportDate").value };
+      }
+      function goBack() {
+        const o = origin || { page: "dashboard", y: 0 };
+        go(o.page);
+        if (o.page === "reportsPage") {
+          document.getElementById("reportDate").value = o.date;
+          switchReportMode(reportMode);
+          renderReport();
+        }
+        requestAnimationFrame(() => window.scrollTo(0, o.y));
+      }
       let editingChangeId = null;
       function showChangeForm(id = null) {
+        remember();
         editingChangeId = id;
         go("changePage");
       }
@@ -1831,6 +1852,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         }
         const next = {
           id: old ? old.id : Date.now(),
+          no: old ? old.no : undefined,
           date,
           giveDenom: gd,
           giveQty: gq,
@@ -1846,10 +1868,10 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         }
         editingChangeId = null;
         renderAll();
-        go("dashboard");
+        goBack();
       }
       function changeHTML(c) {
-        return `<div class="entry"><div class="row"><b>⇄ Note Change</b><span class="tag in">CASH EXCHANGE</span></div>
+        return `<div class="entry"><div class="row"><b>⇄ Note Change · ${rcp(c.id)}</b><span class="tag in">CASH EXCHANGE</span></div>
  <p>${escapeHtml(c.date)} · ${c.giveDenom} × ${c.giveQty} given</p>
  <p>${c.receiveDenom} × ${c.receiveQty} received · ${money(c.giveDenom * c.giveQty)}</p>
  ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ""}
@@ -1864,13 +1886,14 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             return;
           }
           renderAll();
-          if (!document.getElementById("historyPage").classList.contains("hidden")) renderHistory();
+          if (!document.getElementById("reportsPage").classList.contains("hidden")) renderReport();
         });
       }
 
       let formType = "in",
         editingId = null;
       function showForm(type) {
+        remember();
         editingId = null;
         formType = type;
         document.getElementById("formTitle").textContent =
@@ -2015,7 +2038,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const save = () => {
           const before = data.entries;
           const entry = {
-            id: old ? old.id : Date.now(), type: formType, date,
+            id: old ? old.id : Date.now(), no: old ? old.no : undefined, type: formType, date,
             time: document.getElementById("entryTime").value, party,
             method: otherPayments.length ? "mixed" : (old && old.method && old.method !== "cash" && !Array.isArray(old.otherPayments) ? old.method : "cash"),
             amount: cashAmount, cashAmount,
@@ -2031,7 +2054,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           if (short) { msg(short.loose ? `Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.` : formType === "out" && !old ? `Not enough ${short.d} notes. Available: ${short.have}` : `This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`); return; }
           data.entries = next;
           if (!persist()) { data.entries = before; return; }
-          editingId = null; go("dashboard");
+          editingId = null; renderAll(); goBack();
         };
         if (formType === "out" && cashAmount > currentCashAvailable) { msg("Not enough physical cash in the drawer. Available cash: " + money(currentCashAvailable)); return; }
         if (formType === "out" && otherTotal > currentNonCashAvailable) { msg("Not enough non-cash balance available. Available balance: " + money(currentNonCashAvailable)); return; }
@@ -2060,24 +2083,29 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             c = sumType(list, k);
           document.getElementById(id).textContent = money(c);
           document.getElementById(id + "Split").textContent = "";
+          const box = document.getElementById(id).parentElement,
+            n = list.filter((e) => e.type === k).length;
+          (box.querySelector(".ecount") || box.appendChild(Object.assign(document.createElement("div"), { className: "ecount" }))).textContent = n + (n === 1 ? " entry" : " entries");
         });
         document.getElementById("todayNotes").innerHTML =
           DENOMS.map(
             (d) =>
               `<tr><td>${d}</td><td>${Number(day[d]) || 0}</td><td>${money(d * (Number(day[d]) || 0)).replace("Rs. ", "")}</td></tr>`,
           ).join("") +
-          `<tr><th>Total Notes</th><th>${DENOMS.reduce((s, d) => s + (Number(day[d]) || 0), 0)}</th><th>${money(totalNotes(day))}</th></tr>`;
+          `<tr class="tnotes"><th>Total Notes</th><th>${DENOMS.reduce((s, d) => s + (Number(day[d]) || 0), 0)}</th><th>${money(totalNotes(day))}</th></tr>`;
         let recent = [
           ...data.entries.map((e) => ({ kind: "entry", date: e.date, id: e.id, item: e })),
           ...(data.changes || []).map((c) => ({ kind: "change", date: c.date, id: c.id, item: c })),
         ]
+          .filter((x) => t === today() || x.date === t)
           .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
-          .slice(0, 4);
+          .slice(0, t === today() ? 4 : undefined);
+        document.querySelector("#recent").previousElementSibling.textContent = t === today() ? "Recent Transactions" : "Transactions on " + dmy(t);
         document.getElementById("recent").innerHTML = recent.length
           ? recent
               .map((x) => (x.kind === "change" ? changeHTML(x.item) : entryHTML(x.item)))
               .join("")
-          : '<div class="empty">No transactions saved yet.</div>';
+          : '<div class="empty">' + (t === today() ? "No transactions saved yet." : "No transactions on this date.") + "</div>";
       }
       function entryHTML(e) {
         const mixed = Array.isArray(e.otherPayments) && e.otherPayments.length;
@@ -3568,12 +3596,15 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
     <script>
       /* five additions: closing count, PIN lock, customer ledger, receipt numbers, change history */
       function numberEntries() {
-        let n = Math.max(0, ...data.entries.map((e) => e.no || 0), data.lastNo || 0);
-        data.entries
-          .filter((e) => !e.no)
-          .sort((a, b) => a.id - b.id)
-          .forEach((e) => (e.no = ++n));
-        data.lastNo = n;
+        const start = data.lastNo || Math.max(0, ...data.entries.map((e) => e.no || 0));
+        const assign = (list, key, first) => {
+          let n = Math.max(data[key] ?? first, ...list.map((e) => e.no || 0));
+          list.filter((e) => !e.no).sort((a, b) => a.id - b.id).forEach((e) => (e.no = ++n));
+          data[key] = n;
+        };
+        assign(data.entries.filter((e) => e.type === "in"), "lastIn", start);
+        assign(data.entries.filter((e) => e.type !== "in"), "lastOut", start);
+        assign(data.changes || [], "lastChange", 0);
       }
       let seen = data,
         snap = JSON.parse(JSON.stringify(data.entries));
@@ -3616,9 +3647,11 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       /* customer ledger */
       let names = [];
       function openLedger() {
-        names = [...new Set(data.entries.map((e) => e.party.trim()))].sort();
+        names = [...new Set([...data.entries]
+          .sort((a, b) => b.date.localeCompare(a.date) || (b.time || "").localeCompare(a.time || "") || b.id - a.id)
+          .map((e) => e.party.trim()))];
         panel(
-          "Customer ledger",
+          "Name-wise Ledger",
           names
             .map(
               (n, i) =>
@@ -3648,7 +3681,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const x = ledger(names[i]);
         panel(
           escapeHtml(names[i]),
-          `${x.lines.map((t) => `<p>${t}</p>`).join("")}<h3>${x.totals.join("<br>")}</h3><button class="btn" onclick="shareLedger(${i})">Share statement</button>`,
+          `<button class="btn light small" onclick="openLedger()">‹ All names</button>${x.lines.map((t) => `<p>${t}</p>`).join("")}<h3>${x.totals.join("<br>")}</h3><button class="btn" onclick="shareLedger(${i})">Share statement</button>`,
         );
       }
       function shareLedger(i) {
@@ -3670,7 +3703,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         return {
           e,
           amount,
-          details: `No. ${String(e.no || "-").padStart(4, "0")} · ${dmy(e.date)} · ${escapeHtml(e.party || "")}`,
+          details: `No. ${series(e)} · ${dmy(e.date)} · ${escapeHtml(e.party || "")}`,
         };
       }
       function openRecycleBin() {
@@ -3809,14 +3842,21 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const l = document.getElementById("xlock");
         l.classList.remove("hidden");
         document.getElementById("xin").value = "";
+        paint("");
+      }
+      function paint(v, bad) {
+        document.querySelectorAll("#xdots i").forEach((d, n) => d.classList.toggle("on", n < v.length));
+        document.getElementById("xlock").classList.toggle("bad", !!bad);
+        document.getElementById("xmsg").textContent = bad ? "Wrong PIN. Try again." : "Enter your 4-digit PIN";
       }
       function unlock() {
         const i = document.getElementById("xin");
+        paint(i.value);
         if (code(i.value) === getPin()) {
           document.getElementById("xlock").classList.add("hidden");
         } else if (i.value.length >= 4) {
           i.value = "";
-          i.placeholder = "Wrong PIN";
+          paint("", true);
         }
       }
       function openPin() {
@@ -3853,7 +3893,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         );
       document.body.insertAdjacentHTML(
         "beforeend",
-        '<div id="xp" class="hidden"></div><div id="xlock" class="hidden"><h2>Enter PIN</h2><input id="xin" type="password" inputmode="numeric" maxlength="4" oninput="unlock()"></div>',
+        '<div id="xp" class="hidden"></div><div id="xlock" class="hidden"><svg class="pico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2>Enter PIN</h2><p id="xmsg" role="status">Enter your 4-digit PIN</p><div id="xdots"><i></i><i></i><i></i><i></i></div><input id="xin" type="password" inputmode="numeric" maxlength="4" oninput="unlock()"></div>',
       );
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) lock();
@@ -3883,7 +3923,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           "</div>",
       );
       function pinKey(k) {
-        xin.placeholder = "";
         xin.value =
           k === "C" ? "" : k === "⌫" ? xin.value.slice(0, -1) : (xin.value + k).slice(0, 4);
         unlock();
@@ -4209,6 +4248,26 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 #rtabs button.on{background:#00955a;border-color:#00955a;color:#fff}
 #ract,#rask{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 #rask.hidden{display:none}
+</style>
+<style>
+#xlock:not(.hidden){position:fixed!important;inset:0!important;z-index:9999!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;background:#fff!important;padding:24px!important;margin:0!important;overflow:auto}
+#xlock .pico{width:52px;height:52px;flex:none;padding:13px;border-radius:50%;background:#e8f3ef;fill:none;stroke:#17806b;stroke-width:2;stroke-linecap:round}
+#xlock h2{margin:18px 0 4px!important;font-size:22px!important;color:#14231c!important}
+#xmsg{margin:0;font-size:14px;color:#66756e}
+#xdots{display:flex;gap:20px;margin:28px 0 36px}
+#xdots i{width:14px;height:14px;border-radius:50%;border:2px solid #9bb5ab}
+#xdots i.on{background:#17806b;border-color:#17806b}
+#xlock.bad #xmsg{color:#b42318}
+#xlock.bad #xdots i{border-color:#b42318}
+#xlock #xin{display:none!important}
+#xlock .pad{display:grid!important;grid-template-columns:repeat(3,72px)!important;gap:16px 26px!important;width:auto!important;margin:0!important}
+#xlock .pad button{width:72px!important;height:72px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:#f2f6f4!important;color:#14231c!important;font-size:27px!important;font-weight:500!important;box-shadow:none!important;touch-action:manipulation}
+#xlock .pad button:active{background:#d3e8e0!important}
+#xlock .pad button:nth-child(10),#xlock .pad button:nth-child(12){background:transparent!important;color:#17806b!important;font-size:22px!important}
+</style>
+<style>
+.ecount{font-size:12px;color:#66756e;margin-top:4px}
+#todayNotes tr.tnotes th{font-size:19px!important;font-weight:850!important;padding-top:12px!important;color:#087b50!important}
 </style>
 </body>
 </html>
