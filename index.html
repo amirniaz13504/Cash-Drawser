@@ -5071,10 +5071,15 @@ function listMark(kind) {
 nBody.addEventListener("input", (e) => {
   const line = curLine();
   if (line && (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak")) {
-    const big = line.previousSibling && line.previousSibling.querySelector?.('font[size="4"],font[size="5"],font[size="6"]');
-    if (big && !line.textContent) {
+    /* a new empty line starts as normal text: no bold, size, colour or alignment carried over */
+    if (!line.textContent) {
       line.innerHTML = "<br>";
+      line.removeAttribute?.("style");
+      line.removeAttribute?.("align");
       getSelection().collapse(line, 0);
+      ["bold", "italic", "underline", "strikeThrough"].forEach((c) => {
+        if (document.queryCommandState(c)) document.execCommand(c);
+      });
     }
     const prev = line.previousSibling, text = prev ? prev.textContent : "", mark = (text.match(MARK) || [""])[0];
     if (mark && text === mark) prev.innerHTML = "<br>";
@@ -5378,7 +5383,7 @@ body.noting #memo{background:var(--card)!important}
     groups.forEach((g, i) => {
       const rank = (b) => (mine ? (mine[i] || []).indexOf(key(b)) : -(uses[key(b)] || 0));
       const list = tools(g).sort((a, b) => rank(a) - rank(b) || original[i].indexOf(key(a)) - original[i].indexOf(key(b)));
-      const last = g.querySelector("[data-t]");
+      const last = g.querySelector("[data-arrange]");
       list.forEach((b) => g.insertBefore(b, last));
       g.scrollLeft = 0;
     });
@@ -5428,7 +5433,7 @@ body.noting #memo{background:var(--card)!important}
     const x = el("button", "⇅ Arrange");
     x.dataset.arrange = "1";
     x.onclick = (e) => { e.stopPropagation(); nBody.blur(); editor(); };
-    g.prepend(x);
+    g.append(x);
   });
   const settings = noteSettings;
   noteSettings = function () {
