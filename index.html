@@ -1782,7 +1782,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         });
         calcChange();
       }
-      const notesOf = (c, k) => c[k + "Notes"] || (Number(c[k + "Denom"]) ? { [c[k + "Denom"]]: Number(c[k + "Qty"]) || 0 } : {});
+      function notesOf(c, k) { return c[k + "Notes"] || (Number(c[k + "Denom"]) ? { [c[k + "Denom"]]: Number(c[k + "Qty"]) || 0 } : {}); }
       const noteSum = (n) => Object.entries(n).reduce((t, [d, q]) => t + d * q, 0);
       const noteText = (n) => Object.entries(n).sort((a, b) => b[0] - a[0]).map(([d, q]) => d + " × " + q).join(", ");
       function side(k) {
