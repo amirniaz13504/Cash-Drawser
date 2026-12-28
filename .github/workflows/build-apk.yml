@@ -108,7 +108,7 @@ jobs:
               <uses-permission android:name="android.permission.USE_FINGERPRINT" />
               <application
                   android:allowBackup="true"
-                  android:label="Cash-Drawer"
+                  android:label="Cash &amp; Notes"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   >
                   <activity
@@ -255,7 +255,7 @@ jobs:
                       if (Build.VERSION.SDK_INT < 28) return;
                       runOnUiThread(new Runnable() { public void run() {
                           new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
-                              .setTitle("Unlock Cash Drawer")
+                              .setTitle("Unlock Cash & Notes")
                               .setNegativeButton("Use PIN", getMainExecutor(), (dialog, which) -> {})
                               .build()
                               .authenticate(new android.os.CancellationSignal(), getMainExecutor(),
@@ -392,10 +392,14 @@ jobs:
           }
           JAVA
 
-          # Include the supplied logo as an Android drawable when present.
+          # App icon: logo.png, filling the whole icon shape on Android 8 and newer.
           if [ -f logo.png ]; then
-            cp logo.png android/app/src/main/res/drawable-nodpi/logo.png
-            sed -i 's#<application#<application android:icon="@drawable/logo"#' android/app/src/main/AndroidManifest.xml
+            RES=android/app/src/main/res
+            mkdir -p $RES/drawable $RES/drawable-anydpi-v26
+            cp logo.png $RES/drawable-nodpi/logo.png
+            echo '<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/logo"/>' > $RES/drawable/app_icon.xml
+            echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/logo"/><foreground android:drawable="@android:color/transparent"/></adaptive-icon>' > $RES/drawable-anydpi-v26/app_icon.xml
+            sed -i 's#<application#<application android:icon="@drawable/app_icon"#' android/app/src/main/AndroidManifest.xml
           fi
 
       - name: Set up Gradle
