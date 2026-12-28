@@ -1,6 +1,6 @@
 {
-  "name": "Cash-Drawer",
-  "short_name": "Cash Drawer",
+  "name": "Cash & Notes",
+  "short_name": "Cash & Notes",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
