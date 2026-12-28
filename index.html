@@ -1403,6 +1403,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function ask(text, onYes) {
         const $ = (i) => document.getElementById(i);
         $("dlgText").textContent = text;
+        $("dlgNo").textContent = "Cancel";
+        $("dlgYes").textContent = "OK";
         $("dlgNo").style.visibility = onYes ? "visible" : "hidden";
         $("dlg").classList.remove("hidden");
         $("dlgNo").onclick = () => $("dlg").classList.add("hidden");
@@ -1850,8 +1852,17 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           created: old ? old.created : new Date().toISOString(),
         };
         data.changes = old ? before.map((c) => (c.id === old.id ? next : c)) : [...before, next];
+        const logBefore = (data.log || []).slice();
+        if (old && JSON.stringify(old) !== JSON.stringify(next)) {
+          (data.log = data.log || []).push({
+            at: new Date().toISOString(), what: "Edited", entity: "change",
+            old: JSON.parse(JSON.stringify(old)), new: JSON.parse(JSON.stringify(next))
+          });
+          data.log = data.log.slice(-400);
+        }
         if (!persist()) {
           data.changes = before;
+          data.log = logBefore;
           return;
         }
         editingChangeId = null;
@@ -1868,9 +1879,19 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function deleteChange(id) {
         ask("Delete this note exchange? Note quantities will be recalculated.", () => {
           const before = data.changes;
+          const removed = before.find((c) => c.id === id);
+          const logBefore = (data.log || []).slice();
           data.changes = before.filter((c) => c.id !== id);
+          if (removed) {
+            (data.log = data.log || []).push({
+              at: new Date().toISOString(), what: "Deleted", entity: "change",
+              old: JSON.parse(JSON.stringify(removed)), new: null
+            });
+            data.log = data.log.slice(-400);
+          }
           if (!persist()) {
             data.changes = before;
+            data.log = logBefore;
             return;
           }
           renderAll();
@@ -2042,7 +2063,18 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           if (short) { msg(short.loose ? `Only ${money(short.have)} is in the drawer without note details. For cash held as notes, untick Amount only and enter the notes.` : formType === "out" && !old ? `Not enough ${short.d} notes. Available: ${short.have}` : `This change would leave fewer than 0 notes of ${short.d}. Check your Cash Out entries first.`); return; }
           data.entries = next;
           if (!persist()) { data.entries = before; return; }
+          const savedId = entry.id;
+          const offerReceiptShare = formType === "in" && !old;
           editingId = null; renderAll(); goBack();
+          if (offerReceiptShare) {
+            ask("Transaction saved successfully. Would you like to share the receipt?", () => {
+              openReceipt(savedId);
+              // The share action is launched from the user's Yes tap.
+              shareReceipt();
+            });
+            document.getElementById("dlgNo").textContent = "No";
+            document.getElementById("dlgYes").textContent = "Yes, Share";
+          }
         };
         if (formType === "out" && cashAmount > currentCashAvailable) { msg("Not enough physical cash in the drawer. Available cash: " + money(currentCashAvailable)); return; }
         if (formType === "out" && otherTotal > currentNonCashAvailable) { msg("Not enough non-cash balance available. Available balance: " + money(currentNonCashAvailable)); return; }
@@ -3694,133 +3726,104 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       }
       /* Separate recovery areas: deleted transactions and previous edited versions. */
       function logDetails(l) {
-        const e = l.old || l.new || {},
-          amount = (x) => (x ? money(sumEntry(x)) : "—");
-        return {
-          e,
-          amount,
-          details: `No. ${series(e)} · ${dmy(e.date)} · ${escapeHtml(e.party || "")}`,
+        const e = l.old || l.new || {};
+        const isChange = l.entity === "change";
+        const amount = (x) => {
+          if (!x) return "—";
+          return money(isChange ? changeValue(x) : sumEntry(x));
         };
+        const details = isChange
+          ? `Note Change · ${dmy(e.date)} · ${sideText(e, "give")} given / ${sideText(e, "receive")} received`
+          : `No. ${series(e)} · ${dmy(e.date)} · ${escapeHtml(e.party || "")}`;
+        const heading = isChange ? "⇄ Note Change" : (e.type === "in" ? "＋ Received" : "− Paid");
+        return { e, amount, details, heading, isChange };
       }
       function openRecycleBin() {
         const logs = data.log || [],
-          items = logs
-            .map((l, i) => ({ l, i }))
+          items = logs.map((l, i) => ({ l, i }))
             .filter((x) => x.l.what === "Deleted" && !x.l.restoredAt)
             .reverse();
         panel(
           "Recycle Bin",
           items.length
-            ? items
-                .map(({ l, i }) => {
-                  const x = logDetails(l);
-                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.old)}</b><p>Deleted: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${escapeHtml(x.e.description || "")}</p><button class="btn light small" onclick="restoreDeleted(${i})">↶ Restore deleted entry</button></div>`;
-                })
-                .join("")
+            ? items.map(({ l, i }) => {
+                const x = logDetails(l);
+                return `<div class="entry"><b>${x.heading} · ${x.amount(l.old)}</b><p>Deleted: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${escapeHtml(x.e.description || "")}</p><button class="btn light small" onclick="restoreDeleted(${i})">↶ Restore deleted ${x.isChange ? "change" : "entry"}</button></div>`;
+              }).join("")
             : '<p class="empty">Recycle Bin is empty.</p>',
         );
       }
       function restoreDeleted(index) {
         const l = (data.log || [])[index];
         if (!l || l.what !== "Deleted" || l.restoredAt) {
-          msg("This deleted entry is no longer available.");
+          msg("This deleted record is no longer available.");
           return;
         }
-        const target = l.old,
-          id = target && target.id;
-        if (id == null) {
-          msg("This entry cannot be restored.");
-          return;
-        }
-        ask(
-          "Restore this deleted transaction? Its effect on cash and note balances will be recalculated.",
-          () => {
-            const before = data.entries,
-              candidate = [
-                ...before.filter((e) => e.id !== id),
-                JSON.parse(JSON.stringify(target)),
-              ];
+        const target = l.old, id = target && target.id;
+        if (id == null) { msg("This record cannot be restored."); return; }
+        ask("Restore this deleted " + (l.entity === "change" ? "note change" : "transaction") + "? Balances and note quantities will be recalculated.", () => {
+          const isChange = l.entity === "change";
+          const before = isChange ? data.changes : data.entries;
+          const candidate = [...before.filter((x) => x.id !== id), JSON.parse(JSON.stringify(target))];
+          if (!isChange) {
             const short = shortNote(candidate);
             if (short) {
-              msg(
-                short.loose
-                  ? "Cannot restore: this would make the cash balance invalid."
-                  : "Cannot restore: this would use more " + short.d + " notes than are available.",
-              );
+              msg(short.loose ? "Cannot restore: this would make the cash balance invalid." :
+                "Cannot restore: this would use more " + short.d + " notes than are available.");
               return;
             }
-            data.entries = candidate;
-            l.restoredAt = new Date().toISOString();
-            if (!persist()) {
-              data.entries = before;
-              delete l.restoredAt;
-              return;
-            }
-            renderAll();
-            openRecycleBin();
-            if (!document.getElementById("historyPage").classList.contains("hidden"))
-              renderHistory();
-          },
-        );
+          }
+          if (isChange) data.changes = candidate; else data.entries = candidate;
+          l.restoredAt = new Date().toISOString();
+          if (!persist()) {
+            if (isChange) data.changes = before; else data.entries = before;
+            delete l.restoredAt;
+            return;
+          }
+          renderAll(); openRecycleBin();
+          if (!document.getElementById("historyPage").classList.contains("hidden")) renderHistory();
+        });
       }
       function openLog() {
         const logs = data.log || [],
-          items = logs
-            .map((l, i) => ({ l, i }))
+          items = logs.map((l, i) => ({ l, i }))
             .filter((x) => x.l.what === "Edited")
             .reverse();
         panel(
           "Edit History",
           items.length
-            ? items
-                .map(({ l, i }) => {
-                  const x = logDetails(l);
-                  return `<div class="entry"><b>${x.e.type === "in" ? "＋ Received" : "− Paid"} · ${x.amount(l.new)} </b><p>Edited: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${x.amount(l.old)} → ${x.amount(l.new)}</p><button class="btn light small" onclick="restoreLog(${i})">↶ Undo edit / Restore previous version</button></div>`;
-                })
-                .join("")
+            ? items.map(({ l, i }) => {
+                const x = logDetails(l);
+                return `<div class="entry"><b>${x.heading} · ${x.amount(l.new)}</b><p>Edited: ${new Date(l.at).toLocaleString("en-US", { hour12: true })}</p><p>${x.details}</p><p>${x.amount(l.old)} → ${x.amount(l.new)}</p><button class="btn light small" onclick="restoreLog(${i})">↶ Undo edit / Restore previous version</button></div>`;
+              }).join("")
             : '<p class="empty">No edited entries yet.</p>',
         );
       }
       function restoreLog(index) {
         const l = (data.log || [])[index];
-        if (!l || l.what !== "Edited") {
-          msg("This edit history record is no longer available.");
-          return;
-        }
-        const target = l.old,
-          id = target && target.id;
-        if (id == null) {
-          msg("This history record cannot be restored.");
-          return;
-        }
-        ask(
-          "Restore the previous version? The current version will remain in Edit History, so you can reverse this change too.",
-          () => {
-            const before = data.entries,
-              candidate = [
-                ...before.filter((e) => e.id !== id),
-                JSON.parse(JSON.stringify(target)),
-              ];
+        if (!l || l.what !== "Edited") { msg("This edit history record is no longer available."); return; }
+        const target = l.old, id = target && target.id;
+        if (id == null) { msg("This history record cannot be restored."); return; }
+        ask("Restore the previous version? The current version will remain in Edit History.", () => {
+          const isChange = l.entity === "change";
+          const before = isChange ? data.changes : data.entries;
+          const candidate = [...before.filter((x) => x.id !== id), JSON.parse(JSON.stringify(target))];
+          if (!isChange) {
             const short = shortNote(candidate);
             if (short) {
-              msg(
-                short.loose
-                  ? "Cannot restore: this would make the cash balance invalid."
-                  : "Cannot restore: this would use more " + short.d + " notes than are available.",
-              );
+              msg(short.loose ? "Cannot restore: this would make the cash balance invalid." :
+                "Cannot restore: this would use more " + short.d + " notes than are available.");
               return;
             }
-            data.entries = candidate;
-            if (!persist()) {
-              data.entries = before;
-              return;
-            }
-            renderAll();
-            openLog();
-            if (!document.getElementById("historyPage").classList.contains("hidden"))
-              renderHistory();
-          },
-        );
+          }
+          if (isChange) data.changes = candidate; else data.entries = candidate;
+          if (!persist()) {
+            if (isChange) data.changes = before; else data.entries = before;
+            return;
+          }
+          renderAll(); openLog();
+          if (!document.getElementById("historyPage").classList.contains("hidden")) renderHistory();
+        });
       }
       /* PIN lock */
       const PK = "cdm_pin",
@@ -5458,5 +5461,207 @@ if (window.visualViewport) {
 }
 </script>
 <style>#mCards div{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style>
+
+  <script id="cash-notes-indexeddb-storage">
+  /*
+   * Cash & Notes storage upgrade
+   * Main financial data is stored in IndexedDB. localStorage is used only
+   * as the one-time legacy source and for small UI preferences.
+   */
+  (() => {
+    const DB_NAME = "cash-notes-database";
+    const DB_VERSION = 1;
+    const STORE = "app";
+    const RECORD_KEY = "main-data";
+    const LEGACY_KEY = "cashDrawerManager_v1";
+    let db = null;
+    let ready = false;
+    let writeQueue = Promise.resolve();
+    let lastSaveError = false;
+
+    const gate = document.createElement("div");
+    gate.id = "idbStartupGate";
+    gate.innerHTML = `
+      <div class="idb-start-card">
+        <div class="idb-start-spinner"></div>
+        <strong>Opening Cash &amp; Notes</strong>
+        <span id="idbStartMessage">Checking your saved records…</span>
+      </div>`;
+    const gateStyle = document.createElement("style");
+    gateStyle.textContent = `
+      #idbStartupGate{position:fixed;inset:0;z-index:999999;background:#f4f6f5;
+        display:flex;align-items:center;justify-content:center;padding:24px;
+        font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17211b}
+      #idbStartupGate .idb-start-card{width:min(330px,100%);background:#fff;
+        border:1px solid #e5ebe7;border-radius:18px;padding:25px 20px;
+        display:flex;align-items:center;gap:13px;flex-direction:column;text-align:center;
+        box-shadow:0 10px 35px #17211b12}
+      #idbStartupGate strong{font-size:17px}
+      #idbStartupGate span{font-size:13px;color:#718078}
+      #idbStartupGate .idb-start-spinner{width:27px;height:27px;border:3px solid #dcebe2;
+        border-top-color:#176b45;border-radius:50%;animation:idbspin .8s linear infinite}
+      @keyframes idbspin{to{transform:rotate(360deg)}}
+      #idbStartupGate .idb-error{color:#b42318!important}
+      #idbStartupGate button{border:0;border-radius:10px;background:#176b45;color:white;
+        padding:10px 18px;font-weight:700;font-size:14px}`;
+    document.head.appendChild(gateStyle);
+    document.body.appendChild(gate);
+
+    const message = (text, error = false) => {
+      const el = document.getElementById("idbStartMessage");
+      if (el) {
+        el.textContent = text;
+        el.classList.toggle("idb-error", error);
+      }
+    };
+    const openDB = () => new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("IndexedDB is not supported by this browser."));
+        return;
+      }
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const d = request.result;
+        if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+      };
+      request.onsuccess = () => {
+        db = request.result;
+        db.onversionchange = () => db.close();
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error || new Error("Could not open database."));
+      request.onblocked = () => message("Please close other Cash & Notes tabs, then reopen the app.", true);
+    });
+    const readMain = () => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const req = tx.objectStore(STORE).get(RECORD_KEY);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Could not read saved records."));
+      tx.onabort = () => reject(tx.error || new Error("Database read was cancelled."));
+    });
+    const writeMain = (value) => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(value, RECORD_KEY);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error("Database save failed."));
+      tx.onabort = () => reject(tx.error || new Error("Database save was cancelled."));
+    });
+    const clone = (value) => {
+      if (typeof structuredClone === "function") return structuredClone(value);
+      return JSON.parse(JSON.stringify(value));
+    };
+
+    // Keep an additional rolling backup in Chrome's private app storage (OPFS).
+    // This is browser-managed storage, not a visible Downloads folder.
+    const writePrivateBackup = async (snapshot) => {
+      if (!navigator.storage || typeof navigator.storage.getDirectory !== "function") return false;
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle("Cash & Notes", { create: true });
+      const file = await folder.getFileHandle("latest-backup.json", { create: true });
+      const writable = await file.createWritable();
+      await writable.write(JSON.stringify({
+        app: "Cash & Notes",
+        backupCreated: new Date().toISOString(),
+        data: snapshot
+      }));
+      await writable.close();
+      return true;
+    };
+
+    // Replace the original synchronous localStorage save with queued IndexedDB writes.
+    persist = function () {
+      if (!ready) return true; // startup gate prevents user edits before ready
+      let snapshot;
+      try {
+        snapshot = clone(data);
+      } catch (e) {
+        msg("Could not prepare your records for saving.");
+        return false;
+      }
+      writeQueue = writeQueue.then(async () => {
+        await writeMain(snapshot);
+        lastSaveError = false;
+        // Additional automatic app-private backup; IndexedDB remains the live database.
+        try { await writePrivateBackup(snapshot); }
+        catch (backupError) { console.warn("Private backup could not be refreshed:", backupError); }
+        // Existing native Android bridge can save to phone storage / linked Drive.
+        if (window.Android && typeof hasRecords === "function" && hasRecords()) {
+          try { Android.backup(JSON.stringify(snapshot)); } catch (e) {}
+        }
+      }).catch((e) => {
+        lastSaveError = true;
+        console.error("Cash & Notes IndexedDB save failed:", e);
+        msg("Database save failed. Please make a backup and do not close the app until storage is working.");
+      });
+      return true;
+    };
+
+    const start = async () => {
+      try {
+        message("Opening secure local database…");
+        await openDB();
+        const saved = await readMain();
+
+        if (saved && typeof saved === "object" && Array.isArray(saved.entries)) {
+          // IndexedDB already contains the latest app data.
+          data = saved;
+        } else {
+          // One-time migration from the existing localStorage data.
+          let legacy = null;
+          try {
+            const raw = localStorage.getItem(LEGACY_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object" && Array.isArray(parsed.entries)) legacy = parsed;
+            }
+          } catch (e) {
+            throw new Error("Your old saved data could not be read. It has not been deleted.");
+          }
+          if (legacy) data = legacy;
+          const migrationCopy = clone(data);
+          await writeMain(migrationCopy);
+          const verified = await readMain();
+          if (!verified || JSON.stringify(verified) !== JSON.stringify(migrationCopy)) {
+            throw new Error("Database verification failed. Your original data has been kept.");
+          }
+          // Remove only the large legacy app-data key after successful verification.
+          // Small localStorage preferences (language, PIN settings, etc.) remain untouched.
+          try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
+        }
+
+        data.changes = Array.isArray(data.changes) ? data.changes : [];
+        if (typeof syncDenoms === "function") syncDenoms();
+        ready = true;
+        if (typeof renderAll === "function") renderAll();
+        if (typeof drawMemo === "function") drawMemo();
+        else {
+          if (typeof renderHeaderBusiness === "function") renderHeaderBusiness();
+          if (typeof renderDashboard === "function") renderDashboard();
+        }
+        gate.remove();
+      } catch (e) {
+        console.error("Cash & Notes database startup failed:", e);
+        message((e && e.message ? e.message : "Could not open the local database.") +
+          " Your existing local data has not been intentionally deleted.", true);
+        const card = gate.querySelector(".idb-start-card");
+        const spinner = gate.querySelector(".idb-start-spinner");
+        if (spinner) spinner.remove();
+        const retry = document.createElement("button");
+        retry.textContent = "Try again";
+        retry.onclick = () => location.reload();
+        card.appendChild(retry);
+      }
+    };
+    start();
+
+    // Helpful status for diagnostics without exposing app data.
+    window.cashNotesStorageInfo = () => ({
+      engine: "IndexedDB",
+      database: DB_NAME,
+      ready,
+      saveQueuePending: !!lastSaveError
+    });
+  })();
+  </script>
 </body>
 </html>
