@@ -2355,7 +2355,12 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           msg("Invalid backup file.");
         }
       }
-      function exportBackup() {
+      async function exportBackup() {
+        // Do not export while the newest database write is still pending or failed.
+        if (window.cashNotesFlushSaves && !(await window.cashNotesFlushSaves())) {
+          msg("The latest save is not confirmed. Tap Retry, then create your backup again.");
+          return;
+        }
         if (window.Android) {
           if (hasRecords()) Android.backup(JSON.stringify(data));
           else msg("There are no records to back up yet.");
@@ -2367,7 +2372,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         a.href = url;
         a.download = "cash-drawer-backup-" + today() + ".json";
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       function restoreBackup(ev) {
         let f = ev.target.files[0];
@@ -5476,8 +5481,48 @@ if (window.visualViewport) {
     const LEGACY_KEY = "cashDrawerManager_v1";
     let db = null;
     let ready = false;
+    // Every save is serialized. A failed write does not poison the queue,
+    // and the UI reports success only after IndexedDB confirms the transaction.
     let writeQueue = Promise.resolve();
+    let privateBackupQueue = Promise.resolve();
     let lastSaveError = false;
+    let saveVersion = 0;
+    let lastSavePromise = Promise.resolve(true);
+    let saveStatusTimer = null;
+    let saveStatus = null;
+
+    const ensureSaveStatus = () => {
+      if (saveStatus || !document.body) return saveStatus;
+      saveStatus = document.createElement('div');
+      saveStatus.id = 'cashNotesSaveStatus';
+      saveStatus.setAttribute('role', 'status');
+      saveStatus.setAttribute('aria-live', 'polite');
+      saveStatus.innerHTML = '<span class="save-label"></span><button type="button" class="save-retry">Retry</button>';
+      saveStatus.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99990;display:none;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:#20352b;color:#fff;box-shadow:0 5px 22px #0002;font:600 13px system-ui;max-width:calc(100vw - 28px)';
+      const retry = saveStatus.querySelector('.save-retry');
+      retry.style.cssText = 'display:none;border:0;border-radius:8px;padding:6px 10px;background:#fff;color:#a32121;font:700 12px system-ui';
+      retry.addEventListener('click', () => {
+        retry.disabled = true;
+        retry.textContent = 'Retrying…';
+        persist();
+      });
+      document.body.appendChild(saveStatus);
+      return saveStatus;
+    };
+    const showSaveStatus = (label, state = 'pending') => {
+      const el = ensureSaveStatus();
+      if (!el) return;
+      const text = el.querySelector('.save-label');
+      const retry = el.querySelector('.save-retry');
+      text.textContent = label;
+      el.style.display = 'flex';
+      el.style.background = state === 'error' ? '#8f2525' : '#20352b';
+      retry.style.display = state === 'error' ? 'inline-block' : 'none';
+      retry.disabled = false;
+      retry.textContent = 'Retry';
+      if (saveStatusTimer) clearTimeout(saveStatusTimer);
+      if (state === 'saved') saveStatusTimer = setTimeout(() => { if (el) el.style.display = 'none'; }, 1800);
+    };
 
     const gate = document.createElement("div");
     gate.id = "idbStartupGate";
@@ -5568,33 +5613,58 @@ if (window.visualViewport) {
       return true;
     };
 
-    // Replace the original synchronous localStorage save with queued IndexedDB writes.
+    // Replace the original synchronous localStorage save with confirmed,
+    // serialized IndexedDB writes. Keep the synchronous return contract used
+    // by the existing forms; the visible status distinguishes queued from saved.
     persist = function () {
-      if (!ready) return true; // startup gate prevents user edits before ready
+      if (!ready) return true; // startup gate prevents edits until data is loaded
       let snapshot;
       try {
         snapshot = clone(data);
       } catch (e) {
-        msg("Could not prepare your records for saving.");
+        lastSaveError = true;
+        showSaveStatus('Could not prepare records for saving. Please try again.', 'error');
+        console.error('Cash & Notes could not clone data for saving:', e);
         return false;
       }
-      writeQueue = writeQueue.then(async () => {
-        await writeMain(snapshot);
-        lastSaveError = false;
-        // Additional automatic app-private backup; IndexedDB remains the live database.
-        try { await writePrivateBackup(snapshot); }
-        catch (backupError) { console.warn("Private backup could not be refreshed:", backupError); }
-        // Existing native Android bridge can save to phone storage / linked Drive.
-        if (window.Android && typeof hasRecords === "function" && hasRecords()) {
-          try { Android.backup(JSON.stringify(snapshot)); } catch (e) {}
+
+      const version = ++saveVersion;
+      showSaveStatus('Saving changes…', 'pending');
+      const job = writeQueue.catch(() => {}).then(() => writeMain(snapshot));
+      // Keep the queue usable after a failed transaction, while retaining the
+      // individual result so this save can be reported accurately.
+      writeQueue = job.catch(() => {});
+      lastSavePromise = job.then(() => {
+        if (version === saveVersion) {
+          lastSaveError = false;
+          showSaveStatus('Saved on this device', 'saved');
         }
+        // Keep private-backup writes ordered too, without delaying database saves.
+        privateBackupQueue = privateBackupQueue.catch(() => {}).then(() => writePrivateBackup(snapshot)).catch((backupError) => {
+          console.warn('Private browser backup could not be refreshed:', backupError);
+        });
+        if (window.Android && typeof hasRecords === 'function' && hasRecords()) {
+          try { Android.backup(JSON.stringify(snapshot)); }
+          catch (e) { console.warn('Phone backup bridge failed:', e); }
+        }
+        return true;
       }).catch((e) => {
-        lastSaveError = true;
-        console.error("Cash & Notes IndexedDB save failed:", e);
-        msg("Database save failed. Please make a backup and do not close the app until storage is working.");
+        if (version === saveVersion) {
+          lastSaveError = true;
+          showSaveStatus('Save failed. Your latest changes are not confirmed.', 'error');
+        }
+        console.error('Cash & Notes IndexedDB save failed:', e);
+        return false;
       });
       return true;
     };
+
+    // Used by backup/export and diagnostics to wait for the most recent save.
+    window.cashNotesFlushSaves = async () => {
+      const ok = await lastSavePromise;
+      return !!ok && !lastSaveError;
+    };
+
 
     const start = async () => {
       try {
@@ -5659,7 +5729,9 @@ if (window.visualViewport) {
       engine: "IndexedDB",
       database: DB_NAME,
       ready,
-      saveQueuePending: !!lastSaveError
+      saveError: !!lastSaveError,
+      saveVersion,
+      flushSaves: window.cashNotesFlushSaves
     });
   })();
   </script>
