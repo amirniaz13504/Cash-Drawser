@@ -3890,8 +3890,26 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         "beforeend",
         '<div id="xp" class="hidden"></div><div id="xlock" class="hidden"><svg class="pico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2>Enter PIN</h2><p id="xmsg" role="status">Enter your 4-digit PIN</p><div id="xdots"><i></i><i></i><i></i><i></i></div><input id="xin" type="password" inputmode="numeric" maxlength="4" oninput="unlock()"></div>',
       );
+      const LD = "cdm_lock_after";
+      let leftAt = 0;
+      const lockAfter = () => { try { return Number(localStorage.getItem(LD)) || 0; } catch (e) { return 0; } };
+      document.querySelector('#settingsPage [onclick="openPin()"]').insertAdjacentHTML("afterend",
+        '<label>Lock the app after leaving it<select id="lockAfter"><option value="0">Immediately</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select></label>');
+      const lockSel = document.getElementById("lockAfter");
+      lockSel.value = String(lockAfter());
+      lockSel.onchange = () => {
+        try { localStorage.setItem(LD, lockSel.value); msg("Lock time saved."); }
+        catch (e) { msg("Could not save the lock time."); }
+      };
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) lock();
+        if (document.hidden) {
+          leftAt = Date.now();
+          if (!lockAfter()) lock();
+        } else if (leftAt) {
+          const away = Date.now() - leftAt;
+          leftAt = 0;
+          if (away < 0 || away >= lockAfter() * 1000) lock();
+        }
       });
       lock();
       renderAll();
@@ -4389,17 +4407,64 @@ function makerSum() {
   if (d.showLeft) parts.push("Remaining: " + money(d.left));
   mSum.textContent = parts.join(" · ");
 }
+function billCanvas(d) {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  const rows = [];
+  const font = (size, bold) => (g.font = (bold ? "bold " : "") + size + "px sans-serif");
+  const wrap = (text, max, size, bold) => {
+    font(size, bold);
+    const out = [];
+    let line = "";
+    for (const word of String(text).split(/\s+/)) {
+      const next = line ? line + " " + word : word;
+      if (g.measureText(next).width > max && line) { out.push(line); line = word; }
+      else line = next;
+    }
+    out.push(line);
+    return out;
+  };
+  let y = 250;
+  const text = (t, x, ty, size, bold, color, align, max) =>
+    rows.push(() => { font(size, bold); g.fillStyle = color || "#17221d"; g.textAlign = align || "left"; g.fillText(t, x, ty, max || 880); });
+  const rule = (ty, h) => rows.push(() => { g.fillStyle = h ? "#17806b" : "#dbe3df"; g.fillRect(60, ty, 880, h || 2); });
+  wrap("Name: " + (mName.value.trim() || "-"), 880, 34, true).forEach((t) => { text(t, 60, y, 34, true); y += 46; });
+  text("Date: " + dmy(mDate.value || today()), 60, y, 30); y += 50;
+  if (d.items.length) {
+    rule(y, 4); y += 48;
+    text("Item", 60, y, 27, true, "#5d6b64");
+    text("Amount", 940, y, 27, true, "#5d6b64", "right");
+    y += 24; rule(y); y += 52;
+    d.items.forEach((x) => {
+      text(money(x.t), 940, y, 32, false, "", "right", 300);
+      wrap(x.n || "Item", 540, 32).forEach((t) => { text(t, 60, y, 32, false, "", "left", 540); y += 42; });
+      if (x.q) { text("Qty " + x.q + (x.p ? " × " + money(x.p) : ""), 60, y, 27, false, "#5d6b64"); y += 40; }
+      y += 4; rule(y - 24); y += 30;
+    });
+  }
+  const total = (label, value, bold) => { text(label, 60, y, 34, bold, "", "left", 540); text(value, 940, y, 34, bold, "", "right", 320); y += 58; };
+  y += 16;
+  if (d.bill) total("Total bill", money(d.bill), true);
+  if (d.prev) total("Previous balance", money(d.prev));
+  if (d.rec) total("Received (" + mVia.value + ")", money(d.rec));
+  if (d.showLeft) { rule(y - 30, 4); y += 30; total("Remaining balance", money(d.left), true); }
+  if (mNote.value.trim()) { y += 20; wrap("Note: " + mNote.value.trim(), 880, 28).forEach((t) => { text(t, 60, y, 28); y += 40; }); }
+  c.width = 1000;
+  c.height = Math.max(1414, y + 150);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#17806b"; g.fillRect(0, 0, c.width, 180);
+  g.fillStyle = "#fff"; g.textAlign = "center"; font(50, true);
+  g.fillText((data.business && data.business.name) || "Cash Drawer Manager", 500, 86, 900);
+  font(30); g.fillText("Receipt", 500, 140);
+  rows.forEach((draw) => draw());
+  g.fillStyle = "#17806b"; g.fillRect(60, c.height - 110, 880, 3);
+  g.fillStyle = "#5d6b64"; g.textAlign = "center"; font(28);
+  g.fillText("Thank you for your business", 500, c.height - 55);
+  return c;
+}
 function makerOut(share) {
   const d = makerData();
   if (!d.bill && !d.prev && !d.rec) { msg("Enter products or an amount."); return; }
-  const lines = [["Name: " + (mName.value.trim() || "-")], ["Date: " + dmy(mDate.value || today())], [""]];
-  d.items.forEach((x) => lines.push([(x.n || "Item") + (x.q ? "  (Qty " + x.q + (x.p ? " × " + money(x.p) : "") + ")" : ""), money(x.t)]));
-  if (d.bill) lines.push(["Total bill", money(d.bill), true]);
-  if (d.prev) lines.push(["Previous balance", money(d.prev)]);
-  if (d.rec) lines.push(["Received (" + mVia.value + ")", money(d.rec), true]);
-  if (d.showLeft) lines.push(["Remaining balance", money(d.left), true]);
-  if (mNote.value.trim()) lines.push([""], ["Note: " + mNote.value.trim()]);
-  outCanvas(sheet("Receipt", lines), "receipt-" + Date.now(), "png", share);
+  outCanvas(billCanvas(d), "receipt-" + Date.now(), "png", share);
 }
 function onBiometric(ok) {
   if (ok) document.getElementById("xlock").classList.add("hidden");
@@ -4453,9 +4518,7 @@ function onBiometric(ok) {
 <div id="nBody" contenteditable="true"></div>
 <div id="tView" class="hidden"></div><div id="tSum" class="hidden"></div>
 <div id="mTools">
-<div class="tmain"><button data-m="☐ " aria-label="Checklist">☑</button><button data-m="• " aria-label="Dots">•≡</button><button data-m="num" aria-label="Numbers">1≡</button><button data-t="1" aria-label="Text style">T</button></div>
-<div class="tmore hidden"><button data-c="hiliteColor" data-v="#ffe680">Mark</button><button data-c="fontSize" data-v="6">H<sub>1</sub></button><button data-c="fontSize" data-v="5">H<sub>2</sub></button><button data-c="fontSize" data-v="4">H<sub>3</sub></button><button data-c="bold"><b>B</b></button><button data-c="italic"><i>I</i></button><button data-c="underline"><u>U</u></button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-c="fontSize" data-v="3">Normal</button><button data-c="fontSize" data-v="2">Small</button><button data-t="0" aria-label="Close">✕</button></div>
-</div>
+<div class="tmain"><button data-c="bold"><b>B</b></button><button data-m="• " aria-label="Dots">• List</button><button data-c="underline"><u>U</u></button><button data-c="italic"><i>I</i></button><button data-c="fontSize" data-v="6">H<sub>1</sub></button><button data-c="fontSize" data-v="5">H<sub>2</sub></button><button data-c="fontSize" data-v="4">H<sub>3</sub></button><button data-c="fontSize" data-v="3">Normal</button><button data-c="fontSize" data-v="2">Small</button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-m="☐ " aria-label="Checklist">☑</button><button data-m="num" aria-label="Numbers">1. List</button><button data-c="hiliteColor" data-v="#ffe680">Mark</button><button data-c="removeFormat">Clear</button></div>
 </div>
 <div id="mSheet" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')"><div></div></div>
 </div>
@@ -5257,5 +5320,92 @@ body.noting #memo{background:var(--card)!important}
 #mSheet button { border-bottom:1px solid var(--line); }
 
 </style>
+<script id="note-toolbar-order">
+(function () {
+  const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) || f; } catch (e) { return f; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  let uses = read("cdm_tool_uses", {}), mine = read("cdm_tool_order2", null);
+  const key = (b) => b.dataset.m || b.dataset.c + (b.dataset.v || "");
+  const groups = [...mTools.children];
+  const tools = (g) => [...g.children].filter((b) => !b.dataset.t && !b.dataset.arrange);
+  const original = groups.map((g) => tools(g).map(key));
+  function arrange() {
+    groups.forEach((g, i) => {
+      const rank = (b) => (mine ? (mine[i] || []).indexOf(key(b)) : -(uses[key(b)] || 0));
+      const list = tools(g).sort((a, b) => rank(a) - rank(b) || original[i].indexOf(key(a)) - original[i].indexOf(key(b)));
+      const last = g.querySelector("[data-t]");
+      list.forEach((b) => g.insertBefore(b, last));
+      g.scrollLeft = 0;
+    });
+  }
+  mTools.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b && !b.dataset.t) { uses[key(b)] = (uses[key(b)] || 0) + 1; write("cdm_tool_uses", uses); }
+  });
+  /* re-sort only when typing starts, so buttons never jump under your finger */
+  nBody.addEventListener("focus", arrange);
+  function editor() {
+    const box = mSheet.firstElementChild;
+    const head = el("b", "Toolbar order (first = left)");
+    const auto = el("button", (mine ? "" : "✓ ") + "Automatic: most used first");
+    auto.onclick = () => { mine = null; write("cdm_tool_order2", null); arrange(); editor(); };
+    const list = el("div", "");
+    list.style.cssText = "max-height:50vh;overflow:auto";
+    const names = { "☐ ": "☑ Checklist", "• ": "• Dots", num: "1. Numbers", hiliteColor: "Mark", fontSize6: "Heading 1", fontSize5: "Heading 2", fontSize4: "Heading 3", fontSize3: "Normal", fontSize2: "Small", bold: "Bold", italic: "Italic", underline: "Underline", justifyLeft: "Align left", justifyCenter: "Align middle", justifyRight: "Align right", removeFormat: "Clear style" };
+    groups.forEach((g, i) => {
+      
+      tools(g).forEach((b, n) => {
+        const row = el("div", "");
+        row.style.cssText = "display:flex;align-items:center;gap:6px";
+        const label = el("span", n + 1 + ". " + (names[key(b)] || b.textContent));
+        label.style.flex = "1";
+        const move = (step, sign) => {
+          const x = el("button", sign);
+          x.disabled = !tools(g)[n + step];
+          x.onclick = () => {
+            const order = groups.map((q) => tools(q).map(key));
+            [order[i][n], order[i][n + step]] = [order[i][n + step], order[i][n]];
+            mine = order; write("cdm_tool_order2", mine); arrange(); editor();
+            box.children[2].scrollTop = list.scrollTop;
+          };
+          return x;
+        };
+        row.append(label, move(-1, "▲"), move(1, "▼"));
+        list.append(row);
+      });
+    });
+    const done = el("button", "Done");
+    done.onclick = () => mSheet.classList.add("hidden");
+    box.replaceChildren(head, auto, list, done);
+    mSheet.classList.remove("hidden");
+  }
+  groups.forEach((g) => {
+    const x = el("button", "⇅ Arrange");
+    x.dataset.arrange = "1";
+    x.onclick = (e) => { e.stopPropagation(); nBody.blur(); editor(); };
+    g.prepend(x);
+  });
+  const settings = noteSettings;
+  noteSettings = function () {
+    settings();
+    const b = el("button", "Arrange toolbar");
+    b.onclick = editor;
+    mSheet.firstElementChild.prepend(b);
+  };
+  arrange();
+})();
+</script>
+<style id="one-line-toolbar">
+#memo #mTools .tmain{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important;gap:5px;touch-action:pan-x}
+#memo #mTools .tmain button{flex:none!important}
+</style>
+<script>
+/* keep the toolbar just above the keyboard */
+if (window.visualViewport) {
+  const fit = () => { memo.style.bottom = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + "px"; };
+  visualViewport.addEventListener("resize", fit);
+  visualViewport.addEventListener("scroll", fit);
+}
+</script>
 </body>
 </html>
