@@ -148,9 +148,6 @@ jobs:
           import java.io.FileOutputStream;
           import java.io.InputStream;
           import java.io.OutputStream;
-          import java.text.SimpleDateFormat;
-          import java.util.Date;
-          import java.util.Locale;
           import java.util.concurrent.ExecutorService;
           import java.util.concurrent.Executors;
           import org.json.JSONObject;
@@ -209,25 +206,40 @@ jobs:
               }
 
               /* One file per day, so an earlier day's copy is never overwritten. */
+              private void saveToFolder(String folder, String name, String json) throws Exception {
+                  Uri tree = Uri.parse(folder);
+                  String saved = prefs().getString("in:" + name, null);
+                  if (saved != null) {
+                      try { write(Uri.parse(saved), json); return; } catch (Exception gone) { }
+                  }
+                  Uri parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,
+                          android.provider.DocumentsContract.getTreeDocumentId(tree));
+                  Uri made = android.provider.DocumentsContract.createDocument(getContentResolver(), parent, "application/json", name);
+                  write(made, json);
+                  prefs().edit().putString("in:" + name, made.toString()).apply();
+              }
               private boolean saveToPhone(String json) {
-                  String name = "cash-drawer-backup-" + new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()) + ".json";
+                  /* one file, rewritten after every change */
+                  String name = "cash-drawer-backup.json";
                   try {
+                      String folder = prefs().getString("folder", null);
+                      if (folder != null) { saveToFolder(folder, name, json); return true; }
                       if (Build.VERSION.SDK_INT < 29) {
                           File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                           try (FileOutputStream out = new FileOutputStream(new File(dir, name))) { out.write(json.getBytes("UTF-8")); }
                           return true;
                       }
-                      String saved = prefs().getString(name, null);
+                      String saved = prefs().getString("doc:" + name, null);
                       if (saved != null) {
                           try { write(Uri.parse(saved), json); return true; } catch (Exception gone) { /* file was removed: make a new one */ }
                       }
                       ContentValues v = new ContentValues();
                       v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                       v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-                      v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CashDrawer");
-                      Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                      v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Cash & Notes Backup");
+                      Uri uri = getContentResolver().insert(MediaStore.Files.getContentUri("external"), v);
                       write(uri, json);
-                      prefs().edit().putString(name, uri.toString()).apply();
+                      prefs().edit().putString("doc:" + name, uri.toString()).apply();
                       return true;
                   } catch (Exception e) { return false; }
               }
@@ -236,7 +248,7 @@ jobs:
               private String saveToDrive(String json) {
                   String uri = prefs().getString("drive", null);
                   if (uri == null) return "off";
-                  try { write(Uri.parse(uri), json); return "ok"; } catch (Exception e) { return "fail"; }
+                  try { write(Uri.parse(uri), json); prefs().edit().putLong("lastDrive", System.currentTimeMillis()).apply(); return "ok"; } catch (Exception e) { return "fail"; }
               }
 
               private class Bridge {
@@ -366,10 +378,45 @@ jobs:
                   public void backup(final String json) {
                       io.execute(new Runnable() { public void run() {
                           boolean phone = saveToPhone(json);
+                          if (phone) prefs().edit().putLong("lastPhone", System.currentTimeMillis()).apply();
                           js("onBackup(" + phone + ",'" + saveToDrive(json) + "')");
                       } });
                   }
 
+                  @JavascriptInterface
+                  public String backupInfo() {
+                      try {
+                          JSONObject o = new JSONObject();
+                          String folder = prefs().getString("folder", null);
+                          o.put("folder", folder == null
+                                  ? (Build.VERSION.SDK_INT < 29 ? "App's own Download folder" : "Documents/Cash & Notes Backup")
+                                  : android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(folder)).replace("primary:", "Phone storage/"));
+                          o.put("custom", folder != null);
+                          String drive = prefs().getString("drive", null);
+                          if (drive != null) {
+                              String name = "Backup file";
+                              try (Cursor c = getContentResolver().query(Uri.parse(drive), new String[] {"_display_name"}, null, null, null)) {
+                                  if (c != null && c.moveToFirst()) name = c.getString(0);
+                              } catch (Exception e) { }
+                              o.put("drive", name);
+                              o.put("isDrive", String.valueOf(Uri.parse(drive).getAuthority()).startsWith("com.google.android.apps.docs"));
+                          }
+                          o.put("lastPhone", prefs().getLong("lastPhone", 0));
+                          o.put("lastDrive", prefs().getLong("lastDrive", 0));
+                          return o.toString();
+                      } catch (Exception e) { return "{}"; }
+                  }
+
+                  @JavascriptInterface
+                  public void chooseFolder() {
+                      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 7302);
+                  }
+
+                  @JavascriptInterface
+                  public void defaultFolder() { prefs().edit().remove("folder").apply(); }
+
+                  @JavascriptInterface
+                  public void unlinkDrive() { prefs().edit().remove("drive").remove("lastDrive").apply(); }
                   @JavascriptInterface
                   public boolean driveLinked() { return prefs().getString("drive", null) != null; }
 
@@ -399,6 +446,17 @@ jobs:
                       try (Cursor c = getContentResolver().query(uri, new String[] {"data1"}, null, null, null)) {
                           if (c != null && c.moveToFirst()) js("onContact(" + JSONObject.quote(c.getString(0)) + ")");
                       } catch (Exception e) { js("msg('Could not read that contact.')"); }
+                      return;
+                  }
+                  if (request == 7302) {
+                      try {
+                          getContentResolver().takePersistableUriPermission(uri,
+                                  Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                          SharedPreferences.Editor ed = prefs().edit().putString("folder", uri.toString());
+                          for (String k : prefs().getAll().keySet()) if (k.startsWith("in:")) ed.remove(k);
+                          ed.apply();
+                          js("onFolderChosen()");
+                      } catch (Exception e) { js("msg('This folder cannot be used.')"); }
                       return;
                   }
                   if (request == LINK_DRIVE) {
