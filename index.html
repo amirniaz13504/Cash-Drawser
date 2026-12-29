@@ -1348,7 +1348,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           </div>
           <button class="btn wide" onclick="saveBusiness()">Save business info</button>
         </div>
-        
+        <button class="danger" onclick="deleteAll()">Delete all data</button>
       </section>
     </main>
     <div id="dlg" class="hidden">
@@ -2407,26 +2407,37 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function deleteAll() {
         const back = document.createElement("div");
         back.style.cssText = "position:fixed;inset:0;z-index:9000;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px";
-        back.innerHTML = `<div class="card" style="width:100%;max-width:360px;margin:0"><h3>Delete all cash data</h3><p>All transactions and the opening balance will be removed. Notes are kept. A safety copy is saved first.</p><label>Type DELETE ALL<input id="delWord" autocomplete="off" autocapitalize="characters"></label>${getPin() ? '<label>Your PIN<input id="delPin" type="password" inputmode="numeric" maxlength="4"></label>' : ""}<div class="row" style="gap:8px"><button class="btn light">Cancel</button><button class="danger">Delete</button></div></div>`;
-        const [cancel, ok] = back.querySelectorAll("button");
-        cancel.onclick = () => back.remove();
-        ok.onclick = () => {
-          if (back.querySelector("#delWord").value.trim() !== "DELETE ALL") { msg("Type DELETE ALL exactly."); return; }
-          if (getPin() && code(back.querySelector("#delPin").value) !== getPin()) { msg("Wrong PIN."); return; }
-          if (window.Android && Android.saveFile) {
-            const bytes = new TextEncoder().encode(JSON.stringify(data));
-            let bin = "";
-            for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
-            Android.saveFile("cash-drawer-before-delete-" + Date.now() + ".json", "application/json", btoa(bin));
-          }
-          back.remove();
-          const memo = data.memo;
-          data = blank();
-          data.memo = memo;
-          persist();
-          renderAll();
-        };
         document.body.append(back);
+        const step = (n, text, fields, label, action) => {
+          back.innerHTML = `<div class="card" style="width:100%;max-width:360px;margin:0"><h3 style="color:#b42318">⚠ Delete all data: step ${n} of 3</h3><p>${text}</p>${fields}<div class="row" style="gap:8px"><button class="btn light">Cancel</button><button class="danger">${label}</button></div></div>`;
+          const [cancel, ok] = back.querySelectorAll("button");
+          cancel.onclick = () => back.remove();
+          ok.onclick = action;
+        };
+        step(1, "This removes <b>everything</b>: all cash entries, note changes, notes, saved numbers, business details, PIN and settings. It cannot be undone without a backup.", "", "I understand", () =>
+          step(2, "First save a copy of everything. You will need it to get your data back.", "", "Save backup copy", () => {
+            const name = "cash-drawer-before-delete-" + Date.now() + ".json";
+            if (window.Android) {
+              if (!Android.saveSafety) { msg("Install the new APK first. Nothing was deleted."); return; }
+              if (!Android.saveSafety(name, JSON.stringify(data))) { msg("The copy could not be saved. Nothing was deleted."); return; }
+            } else sendFile(new Blob([JSON.stringify(data)], { type: "application/json" }), name, false);
+            step(3, "Copy saved in Documents, folder <b>Cash &amp; Notes Safety Copy</b>. Check it is there, then type DELETE ALL.", `<label>Type DELETE ALL<input id="delWord" autocomplete="off" autocapitalize="characters"></label>${getPin() ? '<label>Your PIN<input id="delPin" type="password" inputmode="numeric" maxlength="4"></label>' : ""}`, "Delete everything", async () => {
+              if (back.querySelector("#delWord").value.trim() !== "DELETE ALL") { msg("Type DELETE ALL exactly."); return; }
+              if (getPin() && code(back.querySelector("#delPin").value) !== getPin()) { msg("Wrong PIN."); return; }
+              back.innerHTML = "";
+              data = blank();
+              data.changes = [];
+              persist();
+              if (window.cashNotesFlushSaves && !(await window.cashNotesFlushSaves())) {
+                back.remove();
+                msg("Could not delete. Close the app and try again.");
+                return;
+              }
+              localStorage.clear();
+              indexedDB.deleteDatabase("cashNotes");
+              location.reload();
+            });
+          }));
       }
       function renderAll() {
         renderHeaderBusiness();
@@ -5748,18 +5759,6 @@ body.noting #memo{background:var(--card)!important}
   const render = renderSettings;
   renderSettings = function () { render(); draw(); };
   draw();
-})();
-</script>
-<script>
-/* "Delete all data" appears only after tapping the Settings title 7 times */
-(function () {
-  const title = document.querySelector("#settingsPage .ptitle");
-  let taps = 0, timer;
-  title.addEventListener("click", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => (taps = 0), 2000);
-    if (++taps === 7) { taps = 0; deleteAll(); }
-  });
 })();
 </script>
 </body>
