@@ -1348,7 +1348,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           </div>
           <button class="btn wide" onclick="saveBusiness()">Save business info</button>
         </div>
-        <button class="danger" onclick="deleteAll()">Delete all data</button>
+        
       </section>
     </main>
     <div id="dlg" class="hidden">
@@ -2405,13 +2405,28 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         );
       }
       function deleteAll() {
-        ask("Delete all transactions and opening balance? Export a backup first.", () => {
+        const back = document.createElement("div");
+        back.style.cssText = "position:fixed;inset:0;z-index:9000;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px";
+        back.innerHTML = `<div class="card" style="width:100%;max-width:360px;margin:0"><h3>Delete all cash data</h3><p>All transactions and the opening balance will be removed. Notes are kept. A safety copy is saved first.</p><label>Type DELETE ALL<input id="delWord" autocomplete="off" autocapitalize="characters"></label>${getPin() ? '<label>Your PIN<input id="delPin" type="password" inputmode="numeric" maxlength="4"></label>' : ""}<div class="row" style="gap:8px"><button class="btn light">Cancel</button><button class="danger">Delete</button></div></div>`;
+        const [cancel, ok] = back.querySelectorAll("button");
+        cancel.onclick = () => back.remove();
+        ok.onclick = () => {
+          if (back.querySelector("#delWord").value.trim() !== "DELETE ALL") { msg("Type DELETE ALL exactly."); return; }
+          if (getPin() && code(back.querySelector("#delPin").value) !== getPin()) { msg("Wrong PIN."); return; }
+          if (window.Android && Android.saveFile) {
+            const bytes = new TextEncoder().encode(JSON.stringify(data));
+            let bin = "";
+            for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            Android.saveFile("cash-drawer-before-delete-" + Date.now() + ".json", "application/json", btoa(bin));
+          }
+          back.remove();
           const memo = data.memo;
           data = blank();
           data.memo = memo;
           persist();
           renderAll();
-        });
+        };
+        document.body.append(back);
       }
       function renderAll() {
         renderHeaderBusiness();
@@ -2588,6 +2603,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const isOut = opts.badge === "CASH OUT";
         const lines = [
           isOut ? "PAYMENT MADE" : "PAYMENT RECEIVED",
+          "Receipt No: " + receiptNo,
           "Customer: " + (opts.party || "-"),
           ...(opts.payments && opts.payments.length ? ["Payment Breakdown:", ...opts.payments.map(p => p.method + ": " + p.amount)] : []),
           ...(opts.payments && opts.payments.length ? ["TOTAL RECEIVED: " + opts.total] : []),
@@ -4062,13 +4078,12 @@ card.querySelector('.row span').remove();card.querySelector('p.muted').remove();
 card.querySelector('.actions').remove();
 grid.insertAdjacentHTML('beforebegin','<div id="rtabs"><button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="custom">Custom</button></div>');
 const summary=document.getElementById('rangeReportSummary'),preview=document.getElementById('rangeReportPreview');
-summary.insertAdjacentHTML('afterend','<div id="ract"><button class="btn" onclick="reportAsk(true)">Share</button><button class="btn light" onclick="reportAsk(false)">Save</button></div><div id="rask" class="hidden"><button class="btn light" onclick="reportGo(\'pdf\')">PDF</button><button class="btn light" onclick="reportGo(\'pic\')">Picture</button></div><h3>Closing Note Details</h3><table id="rnotes"></table><h3>Transactions</h3>');
+summary.insertAdjacentHTML('afterend','<div id="ract"><button class="btn" onclick="reportAsk(true)">Share</button><button class="btn light" onclick="reportAsk(false)">Save</button></div><div id="rask" class="hidden"><button class="btn light" onclick="reportGo(\'pdf\')">PDF</button><button class="btn light" onclick="reportGo(\'pic\')">Picture</button></div><h3>Transactions</h3>');
 let mode='today',sharing=true;
 window.reportAsk=v=>{sharing=v;document.getElementById('rask').classList.remove('hidden')};
 window.reportGo=k=>{document.getElementById('rask').classList.add('hidden');(k==='pdf'?exportReportPDF:exportReportImage)('range',sharing)};
 const draw0=renderRangeReportPreview;
-window.renderRangeReportPreview=renderRangeReportPreview=function(){draw0();const n=notesAt(to.value||null);
-document.getElementById('rnotes').innerHTML='<thead><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr></thead><tbody>'+DENOMS.map(d=>`<tr><td>${d}</td><td>${n[d]||0}</td><td>${money(d*(n[d]||0))}</td></tr>`).join('')+'</tbody>';
+window.renderRangeReportPreview=renderRangeReportPreview=function(){draw0();
 preview.querySelectorAll('tbody tr td:first-child').forEach(t=>t.textContent=dmy(t.textContent.trim()))};
 function pick(m){mode=m;const d=today();if(m!=='custom'){from.value=to.value=m==='today'?d:previousDate(d)}grid.style.display=m==='custom'?'':'none';
 document.querySelectorAll('#rtabs button').forEach(b=>b.classList.toggle('on',b.dataset.r===m));document.getElementById('rask').classList.add('hidden');renderRangeReportPreview()}
@@ -4243,6 +4258,7 @@ function billCanvas(d) {
   const rule = (y, h) => rows.push(() => { g.fillStyle = h ? "#17806b" : "#d5ddd9"; g.fillRect(L, y, R - L, h || 2); });
   let y = 220;
   wrap(mName.value.trim() || "-", R - L, 38, true).forEach((t) => { text(t, L, y, 38, true); y += 46; });
+  if (d.no) { text("Receipt No. " + d.no, L, y, 30, true, "#111"); y += 40; }
   text("Date: " + dmy(mDate.value || today()), L, y, 30, false, "#444"); y += 34;
   rule(y, 4); y += 52;
   d.items.forEach((x) => {
@@ -4272,9 +4288,20 @@ function billCanvas(d) {
   g.fillText("Thank you for your business", W / 2, c.height - 40);
   return c;
 }
+function billNumber(d) {
+  /* the same bill keeps the same number, a different bill gets the next one */
+  const key = JSON.stringify([mName.value.trim(), mDate.value || today(), mNote.value.trim(), d]);
+  data.billNos = data.billNos || {};
+  if (!data.billNos[key]) {
+    data.billNos[key] = Object.keys(data.billNos).length + 1;
+    persist();
+  }
+  return "M-" + String(data.billNos[key]).padStart(4, "0");
+}
 function makerOut(share) {
   const d = makerData();
   if (!d.bill && !d.prev && !d.rec) { msg("Enter products or an amount."); return; }
+  d.no = billNumber({ ...d });
   outCanvas(billCanvas(d), "receipt-" + Date.now(), "png", share);
 }
 function onBiometric(ok) {
@@ -5721,6 +5748,18 @@ body.noting #memo{background:var(--card)!important}
   const render = renderSettings;
   renderSettings = function () { render(); draw(); };
   draw();
+})();
+</script>
+<script>
+/* "Delete all data" appears only after tapping the Settings title 7 times */
+(function () {
+  const title = document.querySelector("#settingsPage .ptitle");
+  let taps = 0, timer;
+  title.addEventListener("click", () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => (taps = 0), 2000);
+    if (++taps === 7) { taps = 0; deleteAll(); }
+  });
 })();
 </script>
 </body>
