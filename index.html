@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="en">
   <head>
+<script>
+/* if anything crashes, show the reason on screen; saved data is not touched */
+window.addEventListener("error", function (e) {
+  if (!e.message || document.getElementById("crashNote")) return;
+  var d = document.createElement("div");
+  d.id = "crashNote";
+  d.style.cssText = "position:fixed;left:8px;right:8px;top:48px;z-index:99999;background:#b42335;color:#fff;padding:12px;border-radius:12px;font:14px sans-serif";
+  d.textContent = "App error (your data is safe, do not uninstall): " + e.message + " | line " + e.lineno + ". Take a screenshot. Tap to close.";
+  d.onclick = function () { d.remove(); };
+  document.documentElement.appendChild(d);
+});
+</script>
     <meta charset="utf-8" />
     <meta
       name="viewport"
@@ -1361,7 +1373,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         </div>
         <canvas id="receiptCanvas" width="760" height="900"></canvas>
         <div id="receiptActions">
-          <button class="btn small" onclick="shareReceipt()">Share</button>
+          <button class="btn small" onclick="sendReceipt('pic')">WhatsApp picture</button>
+          <button class="btn light small" onclick="shareReceipt()">Share</button>
           <button class="btn light small" onclick="saveReceipt()">Save</button>
           <button class="btn light small" onclick="printReceipt()">Print</button>
         </div>
@@ -1370,10 +1383,11 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
             <strong style="font-size: 13px">Text Receipt (SMS / WhatsApp)</strong>
             <div class="row" style="gap: 6px">
               <button class="btn light small" onclick="copyTextReceipt()">Copy</button
-              ><button class="btn small" onclick="shareTextReceipt()">Send SMS</button>
+              ><button class="btn small" onclick="sendReceipt('sms')">SMS</button><button class="btn small" onclick="sendReceipt('wa')">WhatsApp</button>
             </div>
           </div>
 
+          <div id="savedNo" style="font-size:12px;margin-bottom:6px"></div>
           <textarea
             id="receiptText"
             readonly
@@ -1399,7 +1413,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       <button id="nav-memo" onclick="openMemo()"><span class="ico">✎</span>Notes</button>
       <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
     </nav>
-    <script>
+    <script type="text/app">
       function ask(text, onYes) {
         const $ = (i) => document.getElementById(i);
         $("dlgText").textContent = text;
@@ -1436,7 +1450,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       });
       let data;
       try {
-        data = JSON.parse(localStorage.getItem(KEY)) || blank();
+        data = JSON.parse(appStore.value) || blank();
       } catch (e) {
         data = blank();
       }
@@ -1548,8 +1562,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function persist() {
         try {
           const v = JSON.stringify(data);
-          localStorage.setItem(KEY, v);
-          if (localStorage.getItem(KEY) !== v) throw Error();
+          appStore.save(v, () => msg("Could not save. Data was NOT saved."));
           if (window.Android && hasRecords()) Android.backup(v);
           return true;
         } catch (e) {
@@ -3363,7 +3376,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       renderHeaderBusiness();
       renderDashboard();
     </script>
-    <script>
+    <script type="text/app">
       /* Urdu / English: screen text only; saved records are never changed */
       const LANG = (() => {
         try {
@@ -3626,7 +3639,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         ).observe(document.body, { subtree: true, childList: true, characterData: true });
       }
     </script>
-    <script>
+    <script type="text/app">
       /* five additions: closing count, PIN lock, customer ledger, receipt numbers, change history */
       function numberEntries() {
         const start = data.lastNo || Math.max(0, ...data.entries.map((e) => e.no || 0));
@@ -3924,7 +3937,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       renderAll();
     </script>
 
-    <script>
+    <script type="text/app">
       /* 1. make pictures at once: the app's WebView delays toBlob until the screen is touched */
       HTMLCanvasElement.prototype.toBlob = function (cb, type, q) {
         const u = this.toDataURL(type || "image/png", q),
@@ -4161,7 +4174,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       };
     </script>
 
-    <script>
+    <script type="text/app">
       /* Quick Actions under the total, business name above Dashboard, no repeated amount */
       (function () {
         const dash = document.getElementById("dashboard"),
@@ -4196,7 +4209,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         tidy();
       })();
     </script>
-    <script>
+    <script type="text/app">
       /* note details heading follows the setting */
       (function () {
         const body = document.getElementById("todayNotes"),
@@ -4220,7 +4233,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
     </script>
 
 <div class="entry-picker-backdrop" id="entryPickerBackdrop" onclick="if(event.target===this)closeEntryPicker()"><div class="entry-picker" role="dialog" aria-modal="true"><div class="entry-picker-top"><strong id="entryPickerTitle">Select date</strong><button type="button" onclick="closeEntryPicker()">×</button></div><div id="entryCalendar"><div class="picker-month"><button type="button" onclick="shiftEntryMonth(-1)">‹</button><b id="entryPickerMonth"></b><button type="button" onclick="shiftEntryMonth(1)">›</button></div><div class="picker-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="picker-days" id="entryPickerDays"></div></div><div id="entryTimePanel" class="hidden"><div class="clock-picker"><div class="clock-readout"><button type="button" id="clockHourValue" class="active" onclick="clockStage='hour';drawClockFace()">06</button><span class="clock-colon">:</span><button type="button" id="clockMinuteValue" onclick="clockStage='minute';drawClockFace()">00</button></div><div class="clock-face" id="entryClockFace" aria-label="Analog time selection"></div><div class="clock-bottom"><button type="button" id="clockAmValue" onclick="setClockPeriod('AM')">AM</button><button type="button" id="clockPmValue" onclick="setClockPeriod('PM')">PM</button></div><p class="clock-hint" id="clockHint">Select hour</p></div></div><div class="picker-actions"><button type="button" onclick="closeEntryPicker()">Cancel</button><button type="button" class="primary" onclick="confirmEntryPicker()">Done</button></div></div></div>
-  <script>
+  <script type="text/app">
 /* Settings: grouped, one section open at a time */
 (function(){
 const page=document.getElementById('settingsPage');
@@ -4245,7 +4258,7 @@ details.sec summary::-webkit-details-marker{display:none}
 details.sec summary::after{content:"›";font-size:22px;color:#00955a;transition:transform .15s}
 details.sec[open] summary::after{transform:rotate(90deg)}
 </style>
-<script>
+<script type="text/app">
 /* one Report screen: Today / Yesterday / Custom, then Share or Save */
 (function(){
 const card=document.getElementById('reportGeneratorCard'),daily=document.getElementById('dailyReportCard'),from=document.getElementById('repFromDate'),to=document.getElementById('repToDate'),grid=from.closest('.formgrid');
@@ -4320,7 +4333,7 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 #fpRow input{width:24px;height:24px;min-height:0;margin:0}
 #fpBtn{margin-top:22px;border:0;background:transparent;color:#17806b;font-weight:700;font-size:15px;flex:none}
 </style>
-<script>
+<script type="text/app">
 function suggest(input) {
   const box = document.createElement("div");
   box.className = "sug hidden";
@@ -4418,13 +4431,13 @@ function makerSum() {
 }
 function billCanvas(d) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
-  const rows = [];
+  const W = 640, L = 36, R = 604, rows = [];
   const font = (size, bold) => (g.font = (bold ? "bold " : "") + size + "px sans-serif");
-  const wrap = (text, max, size, bold) => {
+  const wrap = (str, max, size, bold) => {
     font(size, bold);
     const out = [];
     let line = "";
-    for (const word of String(text).split(/\s+/)) {
+    for (const word of String(str).split(/\s+/)) {
       const next = line ? line + " " + word : word;
       if (g.measureText(next).width > max && line) { out.push(line); line = word; }
       else line = next;
@@ -4432,42 +4445,38 @@ function billCanvas(d) {
     out.push(line);
     return out;
   };
-  let y = 250;
-  const text = (t, x, ty, size, bold, color, align, max) =>
-    rows.push(() => { font(size, bold); g.fillStyle = color || "#17221d"; g.textAlign = align || "left"; g.fillText(t, x, ty, max || 880); });
-  const rule = (ty, h) => rows.push(() => { g.fillStyle = h ? "#17806b" : "#dbe3df"; g.fillRect(60, ty, 880, h || 2); });
-  wrap("Name: " + (mName.value.trim() || "-"), 880, 34, true).forEach((t) => { text(t, 60, y, 34, true); y += 46; });
-  text("Date: " + dmy(mDate.value || today()), 60, y, 30); y += 50;
-  if (d.items.length) {
-    rule(y, 4); y += 48;
-    text("Item", 60, y, 27, true, "#5d6b64");
-    text("Amount", 940, y, 27, true, "#5d6b64", "right");
-    y += 24; rule(y); y += 52;
-    d.items.forEach((x) => {
-      text(money(x.t), 940, y, 32, false, "", "right", 300);
-      wrap(x.n || "Item", 540, 32).forEach((t) => { text(t, 60, y, 32, false, "", "left", 540); y += 42; });
-      if (x.q) { text("Qty " + x.q + (x.p ? " × " + money(x.p) : ""), 60, y, 27, false, "#5d6b64"); y += 40; }
-      y += 4; rule(y - 24); y += 30;
-    });
-  }
-  const total = (label, value, bold) => { text(label, 60, y, 34, bold, "", "left", 540); text(value, 940, y, 34, bold, "", "right", 320); y += 58; };
-  y += 16;
+  const text = (t, x, y, size, bold, color, align, max) =>
+    rows.push(() => { font(size, bold); g.fillStyle = color || "#111"; g.textAlign = align || "left"; g.fillText(t, x, y, max || R - L); });
+  const rule = (y, h) => rows.push(() => { g.fillStyle = h ? "#17806b" : "#d5ddd9"; g.fillRect(L, y, R - L, h || 2); });
+  let y = 220;
+  wrap(mName.value.trim() || "-", R - L, 38, true).forEach((t) => { text(t, L, y, 38, true); y += 46; });
+  text("Date: " + dmy(mDate.value || today()), L, y, 30, false, "#444"); y += 34;
+  rule(y, 4); y += 52;
+  d.items.forEach((x) => {
+    wrap(x.n || "Item", R - L, 34, true).forEach((t) => { text(t, L, y, 34, true); y += 42; });
+    y += 4;
+    if (x.q) text(x.q + (x.p ? " × " + money(x.p) : ""), L, y, 31, false, "#444", "left", 340);
+    text(money(x.t), R, y, 34, false, "", "right", 280);
+    y += 26; rule(y); y += 50;
+  });
+  const total = (label, value, bold) => { text(label, L, y, 34, bold, "", "left", 290); text(value, R, y, bold ? 40 : 34, bold, "", "right", 265); y += 60; };
   if (d.bill) total("Total bill", money(d.bill), true);
   if (d.prev) total("Previous balance", money(d.prev));
   if (d.rec) total("Received (" + mVia.value + ")", money(d.rec));
-  if (d.showLeft) { rule(y - 30, 4); y += 30; total("Remaining balance", money(d.left), true); }
-  if (mNote.value.trim()) { y += 20; wrap("Note: " + mNote.value.trim(), 880, 28).forEach((t) => { text(t, 60, y, 28); y += 40; }); }
-  c.width = 1000;
-  c.height = Math.max(1414, y + 150);
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = "#17806b"; g.fillRect(0, 0, c.width, 180);
-  g.fillStyle = "#fff"; g.textAlign = "center"; font(50, true);
-  g.fillText((data.business && data.business.name) || "Cash & Notes", 500, 86, 900);
-  font(30); g.fillText("Receipt", 500, 140);
+  if (d.showLeft) { rule(y - 34, 4); y += 24; total("Remaining", money(d.left), true); }
+  if (mNote.value.trim()) wrap("Note: " + mNote.value.trim(), R - L, 30).forEach((t) => { text(t, L, y, 30); y += 40; });
+  /* the page is as long as what is written, and always taller than it is wide */
+  c.width = W;
+  c.height = Math.max(800, y + 100);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, c.height);
+  g.fillStyle = "#17806b"; g.fillRect(0, 0, W, 160);
+  g.fillStyle = "#fff"; g.textAlign = "center"; font(46, true);
+  g.fillText((data.business && data.business.name) || "Cash & Notes", W / 2, 78, R - L);
+  font(30); g.fillText("Receipt", W / 2, 128);
   rows.forEach((draw) => draw());
-  g.fillStyle = "#17806b"; g.fillRect(60, c.height - 110, 880, 3);
-  g.fillStyle = "#5d6b64"; g.textAlign = "center"; font(28);
-  g.fillText("Thank you for your business", 500, c.height - 55);
+  g.fillStyle = "#17806b"; g.fillRect(L, c.height - 90, R - L, 3);
+  g.fillStyle = "#444"; g.textAlign = "center"; font(28);
+  g.fillText("Thank you for your business", W / 2, c.height - 40);
   return c;
 }
 function makerOut(share) {
@@ -4565,7 +4574,7 @@ body.noting nav{display:none}
 #mWhen{width:auto;flex:1}
 #memo font[size="6"]{font-weight:800}
 </style>
-<script>
+<script type="text/app">
 let folder = "all", note = null, saveTimer, hiddenOpen = false, shown = 60, lastHtml = "";
 const memoData = () => (data.memo = data.memo || { folders: [], items: [] });
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -4709,7 +4718,7 @@ function drawMemo() {
     const card = el("div", "");
     const body = (n.body || "").normalize("NFKC"), at = q ? body.toLowerCase().indexOf(q) : -1;
     const start = at > 0 ? body.lastIndexOf("\n", at) + 1 : 0;
-    card.append(marked("b", (n.pin ? "📌 " : "") + (n.title || "Untitled"), q), marked("p", (start ? "…" : "") + body.slice(start, start + 200), q), el("small", made(n.id)));
+    card.append(marked("b", (n.pin ? "📌 " : "") + (n.title || "Untitled"), q), marked("p", (start ? "…" : "") + body.slice(start, start + 200), q), el("small", made(n.id) + (n.changes && n.changes.length ? " · Changed " + new Date(n.changes[n.changes.length - 1]).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "")));
     holdCard(card, n);
     return card;
   }));
@@ -5193,7 +5202,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) retu
 </script>
 <div id="pullHint" class="hidden"></div>
 <style>#mList{overscroll-behavior:contain}#pullHint{text-align:center;color:#777;font-size:13px;padding:6px;order:-1}</style>
-<script>
+<script type="text/app">
 (function () {
   mList.prepend(pullHint);
   let startY = null, pull = 0;
@@ -5287,7 +5296,7 @@ body.noting #memo{background:#fff}
 #mEdit:not(.typing) #mTop [data-e],#mEdit:not(.typing):not(.totaling) #mTop [aria-label="Done"],#mEdit:not(.typing) #mTools{display:none!important}
 #mEdit.typing #mTop [aria-label="Share"],#mEdit.totaling #mTop [aria-label="Share"]{display:none}
 </style>
-<script>
+<script type="text/app">
 /* a tap outside the ⋮ menu closes it */
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest('#mMenu, [aria-label="More"]')) mMenu.classList.add("hidden");
@@ -5378,7 +5387,7 @@ body.noting #memo{background:var(--card)!important}
 #mSheet button { border-bottom:1px solid var(--line); }
 
 </style>
-<script id="note-toolbar-order">
+<script type="text/app" id="note-toolbar-order">
 (function () {
   const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) || f; } catch (e) { return f; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -5457,7 +5466,7 @@ body.noting #memo{background:var(--card)!important}
 #memo #mTools .tmain{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important;gap:5px;touch-action:pan-x}
 #memo #mTools .tmain button{flex:none!important}
 </style>
-<script>
+<script type="text/app">
 /* keep the toolbar just above the keyboard */
 if (window.visualViewport) {
   const fit = () => { memo.style.bottom = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + "px"; };
@@ -5467,7 +5476,7 @@ if (window.visualViewport) {
 </script>
 <style>#mCards div{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style>
 
-  <script id="cash-notes-indexeddb-storage">
+  <script type="text/app" id="cash-notes-indexeddb-storage">
   /*
    * Cash & Notes storage upgrade
    * Main financial data is stored in IndexedDB. localStorage is used only
@@ -5735,5 +5744,205 @@ if (window.visualViewport) {
     });
   })();
   </script>
+<script type="text/app">
+/* ask to share after saving money received, and remember each customer's number */
+(function () {
+  let party = "", waiting = null;
+  const who = () => party.trim().toLowerCase();
+  const saved = () => (data.contacts || {})[who()] || "";
+  const intl = (n) => {
+    let d = String(n).replace(/\D/g, "");
+    if (d.startsWith("00")) d = d.slice(2);
+    else if (d.startsWith("0")) d = "92" + d.slice(1);
+    return d;
+  };
+  function showSaved() {
+    const box = document.getElementById("savedNo"), n = saved();
+    box.textContent = n ? party + ": +" + n + "  " : "";
+    if (!n) return;
+    const b = document.createElement("button");
+    b.className = "btn light small";
+    b.textContent = "Change number";
+    b.onclick = () => askNumber(null);
+    box.append(b);
+  }
+  const draw = drawReceipt;
+  drawReceipt = function (opts) {
+    party = opts.party === "Cash Change" ? "" : String(opts.party || "");
+    draw(opts);
+    showSaved();
+  };
+  function go(via, n) {
+    const text = document.getElementById("receiptText").value;
+    const pic = via === "pic" ? document.getElementById("receiptCanvas").toDataURL("image/png").split(",")[1] : "";
+    if (window.Android && Android.sendTo) Android.sendTo(n, via === "sms" ? "sms" : "wa", text, pic);
+    else if (via === "pic") shareReceipt();
+    else location.href = via === "sms" ? "sms:" + n + "?body=" + encodeURIComponent(text) : "https://wa.me/" + n + "?text=" + encodeURIComponent(text);
+  }
+  function askNumber(via) {
+    const back = document.createElement("div");
+    back.id = "numberDlg";
+    back.style.cssText = "position:fixed;inset:0;z-index:99000;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px";
+    back.innerHTML = '<div class="card" style="width:100%;max-width:360px;margin:0"><b></b><input type="tel" placeholder="03XX XXXXXXX" style="margin:10px 0"><div class="row" style="gap:6px"><button class="btn light small">Contacts</button><button class="btn light small">Cancel</button><button class="btn small">OK</button></div></div>';
+    back.querySelector("b").textContent = "Number for " + (party || "this receipt");
+    const input = back.querySelector("input"), [pick, cancel, ok] = back.querySelectorAll("button");
+    input.value = saved() ? "+" + saved() : "";
+    const close = () => { back.remove(); waiting = null; };
+    pick.onclick = () => {
+      waiting = input;
+      if (window.Android && Android.pickContact) Android.pickContact();
+      else msg("Contacts need the new APK. Type the number instead.");
+    };
+    cancel.onclick = close;
+    ok.onclick = () => {
+      const n = intl(input.value);
+      if (n.length < 10 || n.length > 15) { msg("Enter a full mobile number."); return; }
+      if (who()) { (data.contacts = data.contacts || {})[who()] = n; persist(); }
+      close();
+      showSaved();
+      if (via) go(via, n);
+    };
+    document.body.append(back);
+  }
+  window.onContact = (n) => { if (waiting) waiting.value = n; };
+  window.sendReceipt = (via) => { if (saved()) go(via, saved()); else askNumber(via); };
+  const save = saveEntry;
+  saveEntry = function () {
+    const type = formType, before = new Map(data.entries.map((x) => [x.id, JSON.stringify(x)]));
+    save.apply(this, arguments);
+    const done = data.entries.find((x) => before.get(x.id) !== JSON.stringify(x));
+    if (type !== "in" || !done) return;
+    ask("Saved. Would you like to share the receipt?", () => openReceipt(done.id));
+    document.getElementById("dlgNo").textContent = "No";
+    document.getElementById("dlgYes").textContent = "Share";
+  };
+})();
+</script>
+<script type="text/app">
+/* notes: capital letter on every line, aligned list lines, and a record of changes */
+(function () {
+  const MARK = /^([☐☑•]|\d+[.)])\s+/;
+  const firstText = (n) => (n.nodeType === 3 ? n : document.createTreeWalker(n, NodeFilter.SHOW_TEXT).nextNode());
+  function capital(line) {
+    const t = line && firstText(line);
+    const m = t && t.data.match(/^((?:[☐☑•]|\d+[.)])?\s*)([a-z])/);
+    if (m) t.replaceData(m[1].length, 1, m[2].toUpperCase());
+  }
+  /* wrapped text lines up with the first letter, not with the bullet or number */
+  function indent() {
+    const first = nBody.firstChild;
+    if (first && first.nodeType === 3 && MARK.test(first.data)) {
+      const sel = getSelection(), at = sel.anchorNode === first ? sel.anchorOffset : null;
+      const div = document.createElement("div");
+      first.before(div);
+      div.append(first);
+      if (at !== null) sel.collapse(first, at);
+    }
+    [...nBody.children].forEach((line) => {
+      const t = firstText(line), m = t && t.data.match(MARK);
+      let w = 0;
+      if (m) {
+        const r = document.createRange();
+        r.setStart(t, 0);
+        r.setEnd(t, m[0].length);
+        w = r.getBoundingClientRect().width;
+      }
+      line.style.paddingLeft = w ? w + "px" : "";
+      line.style.textIndent = w ? -w + "px" : "";
+      if (!line.getAttribute("style")) line.removeAttribute("style");
+    });
+  }
+  nBody.setAttribute("autocapitalize", "sentences");
+  nBody.addEventListener("input", (e) => {
+    const line = curLine();
+    if (e.inputType === "insertParagraph" && line) capital(line.previousSibling);
+    else if (e.inputType === "insertText" && /[\s.,!?]$/.test(e.data || "")) capital(line);
+    indent();
+  });
+  mTools.addEventListener("click", () => setTimeout(indent, 0));
+  const when = (ms) => new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
+  let cur = null, existed = false, start = 0, mine = 0;
+  function label() {
+    const list = (cur && cur.changes) || [];
+    nDate.textContent = "Made " + made(cur.id) + (list.length ? " · Changed " + when(list[list.length - 1]) : "");
+  }
+  const show = showNote;
+  showNote = function (n) {
+    show(n);
+    cur = n; existed = memoData().items.includes(n); start = n.edited; mine = 0;
+    indent();
+    lastHtml = nBody.innerHTML;
+    label();
+  };
+  const write = writeNote;
+  writeNote = function () {
+    if (cur && existed && cur.edited !== start) {
+      const list = (cur.changes = cur.changes || []);
+      /* one record for each time the note is opened and changed */
+      if (mine && list[list.length - 1] === mine) list.pop();
+      mine = cur.edited;
+      list.push(mine);
+      cur.changes = list.slice(-30);
+      if (note === cur) label();
+    }
+    write.apply(this, arguments);
+  };
+  nDate.addEventListener("click", () => {
+    const list = (cur && cur.changes) || [];
+    if (list.length) msg("Changed: " + list.slice().reverse().map(when).join("  |  "));
+  });
+})();
+</script>
+<div id="loading" style="position:fixed;inset:0;z-index:99990;background:#f2f5f3;display:flex;align-items:center;justify-content:center;font:16px sans-serif">Loading…</div>
+<script>
+/* data lives in the app's database (IndexedDB), which holds far more than localStorage */
+(async function () {
+  const KEY = "cashDrawerManager_v1", FLAG = "cdm_in_db";
+  const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  let db = null;
+  const write = (v) => new Promise((ok, no) => {
+    const t = db.transaction("kv", "readwrite", { durability: "strict" });
+    t.oncomplete = ok;
+    t.onerror = t.onabort = () => no(t.error);
+    t.objectStore("kv").put(v, KEY);
+  });
+  const old = localStorage.getItem(KEY), moved = localStorage.getItem(FLAG) === "1";
+  let value = null;
+  try {
+    const req = indexedDB.open("cashNotes", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    db = await wait(req);
+    value = await wait(db.transaction("kv").objectStore("kv").get(KEY));
+    if (value == null && !moved) {
+      /* first run: copy the old data across, read it back, then mark it moved */
+      if (old != null) {
+        JSON.parse(old);
+        await write(old);
+        value = await wait(db.transaction("kv").objectStore("kv").get(KEY));
+        if (value !== old) throw new Error("copy did not match");
+      }
+      localStorage.setItem(FLAG, "1");
+    }
+    if (value == null && moved && old != null) throw new Error("database is empty");
+  } catch (e) {
+    /* never start on old or empty data: that could overwrite the real records */
+    document.getElementById("loading").textContent = "Could not open your data. Close the app and open it again. Do not uninstall. (" + (e && e.message) + ")";
+    return;
+  }
+  window.appStore = {
+    value: value,
+    save(v, fail) { this.value = v; write(v).catch(fail); },
+  };
+  if (document.readyState === "loading") await new Promise((ok) => document.addEventListener("DOMContentLoaded", ok));
+  document.querySelectorAll('script[type="text/app"]').forEach((held) => {
+    const run = document.createElement("script");
+    if (held.id) run.id = held.id;
+    run.textContent = held.textContent;
+    held.replaceWith(run);
+  });
+  document.dispatchEvent(new Event("DOMContentLoaded"));
+  document.getElementById("loading").remove();
+})();
+</script>
 </body>
 </html>
