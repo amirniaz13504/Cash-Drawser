@@ -461,6 +461,24 @@ jobs:
                       } catch (Exception e) { return "{}"; }
                   }
 
+                  /* Copy taken before "Delete all data", kept apart from the routine backup */
+                  @JavascriptInterface
+                  public boolean saveSafety(String name, String json) {
+                      try {
+                          if (Build.VERSION.SDK_INT < 29) {
+                              java.io.File f = new java.io.File(getExternalFilesDir(null), name);
+                              try (OutputStream out = new java.io.FileOutputStream(f)) { out.write(json.getBytes("UTF-8")); }
+                              return true;
+                          }
+                          ContentValues v = new ContentValues();
+                          v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                          v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                          v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Cash & Notes Safety Copy");
+                          write(getContentResolver().insert(MediaStore.Files.getContentUri("external"), v), json);
+                          return true;
+                      } catch (Exception e) { return false; }
+                  }
+
                   @JavascriptInterface
                   public void chooseFolder() {
                       startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), 7302);
