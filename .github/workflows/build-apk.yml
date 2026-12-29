@@ -82,7 +82,7 @@ jobs:
                   applicationId 'com.cashdrawer.app'
                   minSdk 23
                   targetSdk 35
-                  versionCode ${{ github.run_number }}
+                  versionCode RUN_NUMBER
                   versionName '1.0'
               }
           }
@@ -101,6 +101,8 @@ jobs:
             echo "::error::Add the KEYSTORE_B64 secret first (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+
+          sed -i "s/RUN_NUMBER/$GITHUB_RUN_NUMBER/" android/app/build.gradle
 
           cat > android/app/src/main/AndroidManifest.xml <<'XML'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
