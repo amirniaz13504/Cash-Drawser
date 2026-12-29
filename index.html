@@ -1413,7 +1413,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       <button id="nav-memo" onclick="openMemo()"><span class="ico">✎</span>Notes</button>
       <button id="nav-tools" onclick="go('toolsPage')"><span class="ico">▦</span>Tools</button>
     </nav>
-    <script type="text/app">
+    <script>
       function ask(text, onYes) {
         const $ = (i) => document.getElementById(i);
         $("dlgText").textContent = text;
@@ -1450,7 +1450,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       });
       let data;
       try {
-        data = JSON.parse(appStore.value) || blank();
+        data = JSON.parse(localStorage.getItem(KEY)) || blank();
       } catch (e) {
         data = blank();
       }
@@ -1562,7 +1562,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       function persist() {
         try {
           const v = JSON.stringify(data);
-          appStore.save(v, () => msg("Could not save. Data was NOT saved."));
+          localStorage.setItem(KEY, v);
+          if (localStorage.getItem(KEY) !== v) throw Error();
           if (window.Android && hasRecords()) Android.backup(v);
           return true;
         } catch (e) {
@@ -1582,23 +1583,9 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         if (Array.isArray(e.otherPayments)) return cashEntryAmount(e) + e.otherPayments.reduce((s,p) => s + (Number(p.amount) || 0), 0);
         return isCash(e) && !e.noNotes ? totalNotes(e.notes) : Number(e.amount) || 0;
       }
-      function sumMethod(list, m) {
-        return list.reduce((s,e) => {
-          if (Array.isArray(e.otherPayments)) return s + e.otherPayments.filter(p => p.method === m).reduce((a,p) => a + (Number(p.amount) || 0), 0);
-          return s + (e.method === m ? sumEntry(e) : 0);
-        }, 0);
-      }
-      function chequeSum(list, type) {
-        return sumMethod(
-          list.filter((e) => e.type === type),
-          "cheque",
-        );
-      }
-      function chequeAt(date = null) {
-        const l = data.entries.filter((e) => !date || e.date <= date);
-        return chequeSum(l, "in") - chequeSum(l, "out");
-      }
-      const split = (cash, cheque) => `Cash ${money(cash)} + Cheque ${money(cheque)}`;
+      
+      
+      
       const byNotes = () =>
         document.getElementById("method").value === "cash" &&
         !document.getElementById("plain").checked;
@@ -1676,14 +1663,8 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         Object.keys(n).forEach((d) => (n[d] = Math.max(0, Number(n[d]) || 0)));
         return n;
       };
-      const viewCash = (date) =>
-        dayOnly()
-          ? sumType(entriesFor(date), "in") - sumType(entriesFor(date), "out")
-          : balanceAt(date);
-      const viewCheque = (date) =>
-        dayOnly()
-          ? chequeSum(entriesFor(date), "in") - chequeSum(entriesFor(date), "out")
-          : chequeAt(date);
+      
+      
       function shortNote(next) {
         const keep = data.entries;
         for (const date of [null, ...new Set([...keep, ...next].map((e) => e.date))]) {
@@ -1864,7 +1845,13 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           description: document.getElementById("changeDescription").value.trim(),
           created: old ? old.created : new Date().toISOString(),
         };
-        data.changes = old ? before.map((c) => (c.id === old.id ? next : c)) : [...before, next];
+        const nextChanges = old ? before.map((c) => (c.id === old.id ? next : c)) : [...before, next];
+        const short = old && changeShort(nextChanges);
+        if (short) {
+          msg(`You can't make this edit. You have only ${short.have} notes of ${short.d} left, because some are already used.`);
+          return;
+        }
+        data.changes = nextChanges;
         const logBefore = (data.log || []).slice();
         if (old && JSON.stringify(old) !== JSON.stringify(next)) {
           (data.log = data.log || []).push({
@@ -1889,7 +1876,25 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
  ${c.description ? `<p>${escapeHtml(c.description)}</p>` : ""}
  <div class="row" style="margin-top:8px"><button class="btn small" onclick="openChangeReceipt(${c.id})">Receipt</button><button class="btn light small" onclick="showChangeForm(${c.id})">Edit</button><button class="btn light small" onclick="deleteChange(${c.id})">Delete</button></div></div>`;
       }
+      /* would this set of note changes leave fewer than zero of any note, on any date? */
+      function changeShort(next) {
+        const keep = data.changes || [];
+        for (const date of [null, ...new Set([...data.entries, ...keep, ...next].map((x) => x.date))]) {
+          const a = notesAt(date);
+          data.changes = next;
+          const b = notesAt(date);
+          data.changes = keep;
+          const d = Object.keys(b).find((d) => b[d] < 0 && b[d] < (a[d] || 0));
+          if (d) return { d, have: Math.max(0, a[d] || 0) };
+        }
+        return null;
+      }
       function deleteChange(id) {
+        const short = changeShort((data.changes || []).filter((c) => c.id !== id));
+        if (short) {
+          msg(`You can't delete this change. You have only ${short.have} notes of ${short.d} left, because some of its notes are already used. Delete or edit that Cash Out first.`);
+          return;
+        }
         ask("Delete this note exchange? Note quantities will be recalculated.", () => {
           const before = data.changes;
           const removed = before.find((c) => c.id === id);
@@ -1988,7 +1993,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           let el = document.getElementById("a" + d);
           if (el) el.value = a.toLocaleString("en-PK");
         });
-        const m = document.getElementById("method").value;
         const cashAmount = byNotes() ? t : (Number(document.getElementById("payAmount").value) || 0);
         const otherTotal = [...document.querySelectorAll("#otherPaymentRows .other-payment-amount")].reduce((sum,el) => sum + (Number(el.value) || 0), 0);
         document.getElementById("entryTotal").textContent = money(cashAmount + otherTotal);
@@ -2052,7 +2056,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const previousBalance = includePreviousBalance ? Number(document.getElementById("previousBalanceInput").value) : undefined;
         if (includePreviousBalance && (!Number.isFinite(previousBalance) || previousBalance < 0 || document.getElementById("previousBalanceInput").value.trim() === "")) { msg("Please enter a valid previous balance."); return; }
         const method = document.getElementById("method").value;
-        const cash = method === "cash";
         const cashAvailableFn = cashBalanceAt;
         const currentCashAvailable = Math.max(0, Math.min(cashAvailableFn(), cashAvailableFn(date)) - (old && isCash(old) && (!date || old.date <= date) ? (old.type === "in" ? 1 : -1) * cashEntryAmount(old) : 0));
         const nonCashAvailableFn = d => balanceAt(d) - cashBalanceAt(d);
@@ -2105,7 +2108,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const dd = document.getElementById("dashDate");
         if (dd) dd.textContent = dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
         const cashBal = balanceAt(t),
-          noteCash = totalNotes(day),
           noteCount = DENOMS.reduce((s, d) => s + (Number(cur[d]) || 0), 0);
         document.getElementById("currentBalance").textContent = money(cashBal);
         document.getElementById("currentSplit").textContent = "";
@@ -2211,8 +2213,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           list = entriesFor(date),
           opening = balanceAt(previousDate(date)),
           closing = opening + sumType(list, "in") - sumType(list, "out"),
-          n = viewNotes(date),
-          openCheque = chequeAt(previousDate(date));
+          n = viewNotes(date);
         document.getElementById("reportContent").innerHTML =
           `<div class="stats"><div class="stat"><span>Previous Remaining</span><b>${money(opening)}</b></div><div class="stat"><span>Remaining Balance</span><b>${money(closing)}</b></div><div class="stat"><span>Total Received</span><b>${money(sumType(list, "in"))}</b></div><div class="stat"><span>Total Paid Out</span><b>${money(sumType(list, "out"))}</b></div></div><h2 style="margin-top:20px">Closing Note Details</h2><table><tr><th>Note</th><th>Quantity</th><th>Amount</th></tr>${DENOMS.map((d) => `<tr><td>${d}</td><td>${n[d] || 0}</td><td>${money(d * (n[d] || 0))}</td></tr>`).join("")}<tr><th>Total</th><th>${DENOMS.reduce((s, d) => s + (n[d] || 0), 0)}</th><th>${money(totalNotes(n))}</th></tr></table><h2 style="margin-top:20px">Transactions</h2>${
             [...list, ...(data.changes || []).filter((c) => c.date === date)].length
@@ -2620,30 +2621,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           msg("Text receipt copied.");
         }
       }
-      function shareTextReceipt() {
-        const raw = document.getElementById("receiptText").value;
-        const txt = toSmsText(raw);
-
-        // Sending/sharing must never copy automatically; Copy has its own button.
-        if (window.Android) {
-          for (const fn of ["composeSms", "sendSms", "shareText"]) {
-            try {
-              if (typeof window.Android[fn] === "function") {
-                const res = window.Android[fn](txt);
-                if (res !== false) return;
-              }
-            } catch (e) {}
-          }
-        }
-
-        if (navigator.share) {
-          navigator.share({ title: "Cash Receipt", text: txt }).catch(() => {});
-          return;
-        }
-
-        // Fallback: open the phone's SMS app with the message pre-filled.
-        window.location.href = "sms:?body=" + encodeURIComponent(txt);
-      }
+      
       function openReceipt(id) {
         const e = data.entries.find((x) => x.id === id);
         if (!e) return;
@@ -2831,142 +2809,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           : `<tr><td colspan="4" class="empty">No entries in selected date range.</td></tr>`;
         prevEl.innerHTML = `<div style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>Date</th><th>Type</th><th>Party / Details</th><th>Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
       }
-      function buildReportDocumentHTML(r) {
-        const biz = data.business || {};
-        const bizName = escapeHtml(biz.name || "Cash & Notes");
-        const bizContacts = [
-          ...(biz.phone ? ["Tel: " + biz.phone] : []),
-          ...(formatAssistantContact(biz) ? [formatAssistantContact(biz)] : []),
-        ];
-        const bizPhone = bizContacts.length
-          ? `<div>${escapeHtml(bizContacts.join(" · "))}</div>`
-          : "";
-        const bizInfo = biz.info ? `<div>${escapeHtml(biz.info)}</div>` : "";
-        const noteRows = DENOMS.map((d) => {
-          const q = Number(r.closingNotes[d]) || 0;
-          return `<tr><td>Rs. ${d}</td><td>${q}</td><td>${money(d * q)}</td></tr>`;
-        }).join("");
-        const fmtNoteLines = (n) => {
-          if (!n) return [];
-          return allDenoms()
-            .filter((d) => Number(n[d]) > 0)
-            .map((d) => `${d} × ${n[d]}`);
-        };
-        const formatItemNotes = (it) => {
-          const parts = [];
-          if (it.notes) {
-            const nl = allDenoms()
-              .filter((d) => Number(it.notes[d]) > 0)
-              .map((d) => `${d}×${it.notes[d]}`);
-            if (nl.length) parts.push(nl.join(", "));
-          }
-          if (it.desc) parts.push(it.desc);
-          return parts.length ? parts.join(" | ") : "-";
-        };
-        const txRows = r.items.length
-          ? r.items
-              .map((it) => {
-                return `<tr><td>${escapeHtml(it.date)}</td><td>${escapeHtml(it.label)}</td><td>${escapeHtml(it.party)}</td><td>${escapeHtml(formatItemNotes(it))}</td><td class="num ${it.kind}">${it.kind === "in" ? "+" : it.kind === "out" ? "-" : ""}${money(it.absAmount)}</td></tr>`;
-              })
-              .join("")
-          : `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:18px">No transactions in this period.</td></tr>`;
-        return `<!doctype html><html><head><meta charset="utf-8"><title>Cash Report ${r.from} to ${r.to}</title><style>
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:24px;color:#0f172a;background:#fff}
-  .hdr{background:linear-gradient(135deg,#064e3b,#0f766e);color:#fff;padding:20px 22px;border-radius:14px;border-bottom:4px solid #eab308;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  .hdr h1{margin:0 0 4px;font-size:22px}.meta{text-align:right;font-size:13px}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
-  .box{border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#f8fafc}.box span{display:block;font-size:11px;color:#475569;text-transform:uppercase;font-weight:700}.box b{display:block;font-size:18px;margin-top:4px}
-  h2{font-size:15px;margin:18px 0 8px;color:#0f766e}
-  table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #e2e8f0;padding:8px 6px;text-align:left}th{background:#f1f5f9;color:#334155;font-size:12px}
-  .num{text-align:right;font-weight:700}.in{color:#0f766e}.out{color:#b42318}.sub{font-size:11px;color:#64748b;margin-top:2px}
-  @page{size:A4 portrait;margin:12mm}
-  @media print{body{margin:0}.hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
- 
-      /* Entry screens: allow the complete form to scroll on smaller phones */
-      body.entry-screen nav { display: none !important; }
-      body.entry-screen main {
-        min-height: 0 !important;
-        height: auto !important;
-        overflow: visible !important;
-        padding: calc(max(44px, env(safe-area-inset-top, 0px)) + 8px) 10px 24px !important;
-      }
-      body.entry-screen #formPage,
-      body.entry-screen #changePage {
-        display: block;
-        min-height: 0;
-        overflow: visible;
-      }
-      body.entry-screen #formPage .card,
-      body.entry-screen #changePage .card {
-        width: 100%;
-        margin: 0 0 16px;
-        padding: 12px;
-        min-height: 0;
-        overflow: visible;
-      }
-      body.entry-screen #formPage .card > .row,
-      body.entry-screen #changePage .card > .row {
-        position: sticky;
-        top: max(44px, env(safe-area-inset-top, 0px));
-        z-index: 4;
-        background: #fff;
-        padding: 4px 0 8px;
-      }
-      body.entry-screen #formPage .card > .btn,
-      body.entry-screen #changePage .card > .btn {
-        position: sticky;
-        bottom: 8px;
-        z-index: 3;
-        box-shadow: 0 3px 14px #10251a30 !important;
-      }
-      body.entry-screen #changePage .formgrid {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 8px;
-      }
-      body.entry-screen #changePage label { min-width: 0; }
-      body.entry-screen #changePage input,
-      body.entry-screen #changePage select,
-      body.entry-screen #changePage textarea {
-        width: 100%;
-        min-width: 0;
-      }
-      body.entry-screen #changePage .totalbox { margin: 10px 0; padding: 10px; }
-      @media (max-width: 380px) {
-        body.entry-screen #formPage .card,
-        body.entry-screen #changePage .card { padding: 10px; }
-        body.entry-screen #changePage .formgrid { gap: 6px; }
-      }
-</style>
-<style id="compact-modern-header">
-/* Compact white header with subtle green identity */
-header{
-  background:#ffffff!important;
-  color:#183c2b!important;
-  padding:10px 15px!important;
-  border-radius:0 0 14px 14px!important;
-  border-bottom:1px solid #e5eee8!important;
-  box-shadow:0 2px 9px rgba(20,55,35,.045)!important;
-}
-header .brand{gap:10px!important}
-header .app-logo{width:42px!important;height:42px!important;flex:0 0 42px!important;border:1px solid #e1eee6!important;border-radius:12px!important;filter:none!important}
-header h1{color:#145c3b!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.35px!important;margin:0 0 2px!important}
-header small{color:#718078!important;font-size:11px!important;opacity:1!important}
-</style>
-
-</head><body>
-  <div class="hdr"><div><h1>${bizName}</h1>${bizInfo}${bizPhone}</div><div class="meta"><div><strong>Statement Report</strong></div><div>From: ${r.from}</div><div>To: ${r.to}</div></div></div>
-  <div class="grid">
-   <div class="box"><span>Previous Remaining</span><b>${money(r.prevRemaining)}</b></div>
-   <div class="box"><span>Cash Received</span><b>${money(r.received)}</b></div>
-   <div class="box"><span>Cash Out</span><b>${money(r.cashOut)}</b></div>
-   <div class="box"><span>Remaining Balance</span><b>${money(r.remaining)}</b></div>
-  </div>
-  <h2>All Entries &amp; Exchanges</h2>
-  <table><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Notes Details</th><th style="text-align:right">Amount</th></tr></thead><tbody>${txRows}</tbody></table>
-  
- </body></html>`;
-      }
+      
       let reportMode = "daily";
       function switchReportMode(mode) {
         reportMode = mode === "range" ? "range" : "daily";
@@ -3294,16 +3137,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         } catch (e) {}
         savePdf();
       }
-      function exportReportHTML(mode = "range") {
-        const r = buildReportDataForMode(mode);
-        const blob = new Blob([buildReportDocumentHTML(r)], { type: "text/html" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `cash-report-${r.from}-to-${r.to}.html`;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      
       function exportReportImage(mode = "range", shareMode = true) {
         const r = buildReportDataForMode(mode);
         const c = renderReportCanvasA4(r);
@@ -3331,52 +3165,13 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         }, "image/png");
       }
 
-      function exportReportCSV() {
-        const r = buildRangeReportData();
-        const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const lines = [
-          [
-            "From",
-            r.from,
-            "To",
-            r.to,
-            "Previous Remaining",
-            r.prevRemaining,
-            "Cash Received",
-            r.received,
-            "Cash Out",
-            r.cashOut,
-            "Remaining Balance",
-            r.remaining,
-          ]
-            .map(esc)
-            .join(","),
-          ["Date", "Type", "Party", "Note Details", "Description", "Signed Amount"]
-            .map(esc)
-            .join(","),
-          ...r.items.map((it) => {
-            const nd = it.notes
-              ? DENOMS.filter((d) => Number(it.notes[d]) > 0)
-                  .map((d) => `${d}x${it.notes[d]}`)
-                  .join("; ")
-              : "";
-            return [it.date, it.label, it.party, nd, it.desc, it.amount].map(esc).join(",");
-          }),
-        ];
-        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `cash-report-${r.from}-to-${r.to}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      
 
       document.getElementById("reportDate").value = today();
       renderHeaderBusiness();
       renderDashboard();
     </script>
-    <script type="text/app">
+    <script>
       /* Urdu / English: screen text only; saved records are never changed */
       const LANG = (() => {
         try {
@@ -3402,7 +3197,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
           Dashboard: "ڈیش بورڈ",
           "TOTAL CASH IN DRAWER": "دراز میں کل نقد رقم",
           "Received": "وصولی",
-          "Cash Out": "ادائیگی",
           "Today's Cash Note Details": "آج کے نوٹوں کی تفصیل",
           Denomination: "نوٹ",
           Note: "نوٹ",
@@ -3639,7 +3433,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         ).observe(document.body, { subtree: true, childList: true, characterData: true });
       }
     </script>
-    <script type="text/app">
+    <script>
       /* five additions: closing count, PIN lock, customer ledger, receipt numbers, change history */
       function numberEntries() {
         const start = data.lastNo || Math.max(0, ...data.entries.map((e) => e.no || 0));
@@ -3937,7 +3731,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       renderAll();
     </script>
 
-    <script type="text/app">
+    <script>
       /* 1. make pictures at once: the app's WebView delays toBlob until the screen is touched */
       HTMLCanvasElement.prototype.toBlob = function (cb, type, q) {
         const u = this.toDataURL(type || "image/png", q),
@@ -4174,7 +3968,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
       };
     </script>
 
-    <script type="text/app">
+    <script>
       /* Quick Actions under the total, business name above Dashboard, no repeated amount */
       (function () {
         const dash = document.getElementById("dashboard"),
@@ -4190,7 +3984,6 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const split = document.getElementById("currentSplit"),
           total = document.getElementById("currentBalance"),
           h1 = document.querySelector("header h1");
-        const digits = (t) => (t.match(/-?[\d,]+/g) || []).join("|");
         function tidy() {
           split.textContent = "";
           split.style.display = "none";
@@ -4209,7 +4002,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         tidy();
       })();
     </script>
-    <script type="text/app">
+    <script>
       /* note details heading follows the setting */
       (function () {
         const body = document.getElementById("todayNotes"),
@@ -4233,7 +4026,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
     </script>
 
 <div class="entry-picker-backdrop" id="entryPickerBackdrop" onclick="if(event.target===this)closeEntryPicker()"><div class="entry-picker" role="dialog" aria-modal="true"><div class="entry-picker-top"><strong id="entryPickerTitle">Select date</strong><button type="button" onclick="closeEntryPicker()">×</button></div><div id="entryCalendar"><div class="picker-month"><button type="button" onclick="shiftEntryMonth(-1)">‹</button><b id="entryPickerMonth"></b><button type="button" onclick="shiftEntryMonth(1)">›</button></div><div class="picker-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div><div class="picker-days" id="entryPickerDays"></div></div><div id="entryTimePanel" class="hidden"><div class="clock-picker"><div class="clock-readout"><button type="button" id="clockHourValue" class="active" onclick="clockStage='hour';drawClockFace()">06</button><span class="clock-colon">:</span><button type="button" id="clockMinuteValue" onclick="clockStage='minute';drawClockFace()">00</button></div><div class="clock-face" id="entryClockFace" aria-label="Analog time selection"></div><div class="clock-bottom"><button type="button" id="clockAmValue" onclick="setClockPeriod('AM')">AM</button><button type="button" id="clockPmValue" onclick="setClockPeriod('PM')">PM</button></div><p class="clock-hint" id="clockHint">Select hour</p></div></div><div class="picker-actions"><button type="button" onclick="closeEntryPicker()">Cancel</button><button type="button" class="primary" onclick="confirmEntryPicker()">Done</button></div></div></div>
-  <script type="text/app">
+  <script>
 /* Settings: grouped, one section open at a time */
 (function(){
 const page=document.getElementById('settingsPage');
@@ -4258,7 +4051,7 @@ details.sec summary::-webkit-details-marker{display:none}
 details.sec summary::after{content:"›";font-size:22px;color:#00955a;transition:transform .15s}
 details.sec[open] summary::after{transform:rotate(90deg)}
 </style>
-<script type="text/app">
+<script>
 /* one Report screen: Today / Yesterday / Custom, then Share or Save */
 (function(){
 const card=document.getElementById('reportGeneratorCard'),daily=document.getElementById('dailyReportCard'),from=document.getElementById('repFromDate'),to=document.getElementById('repToDate'),grid=from.closest('.formgrid');
@@ -4333,7 +4126,7 @@ const go0=go;window.go=go=function(page){go0(page);if(page==='reportsPage'){card
 #fpRow input{width:24px;height:24px;min-height:0;margin:0}
 #fpBtn{margin-top:22px;border:0;background:transparent;color:#17806b;font-weight:700;font-size:15px;flex:none}
 </style>
-<script type="text/app">
+<script>
 function suggest(input) {
   const box = document.createElement("div");
   box.className = "sug hidden";
@@ -4574,7 +4367,7 @@ body.noting nav{display:none}
 #mWhen{width:auto;flex:1}
 #memo font[size="6"]{font-weight:800}
 </style>
-<script type="text/app">
+<script>
 let folder = "all", note = null, saveTimer, hiddenOpen = false, shown = 60, lastHtml = "";
 const memoData = () => (data.memo = data.memo || { folders: [], items: [] });
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -5202,7 +4995,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) retu
 </script>
 <div id="pullHint" class="hidden"></div>
 <style>#mList{overscroll-behavior:contain}#pullHint{text-align:center;color:#777;font-size:13px;padding:6px;order:-1}</style>
-<script type="text/app">
+<script>
 (function () {
   mList.prepend(pullHint);
   let startY = null, pull = 0;
@@ -5296,7 +5089,7 @@ body.noting #memo{background:#fff}
 #mEdit:not(.typing) #mTop [data-e],#mEdit:not(.typing):not(.totaling) #mTop [aria-label="Done"],#mEdit:not(.typing) #mTools{display:none!important}
 #mEdit.typing #mTop [aria-label="Share"],#mEdit.totaling #mTop [aria-label="Share"]{display:none}
 </style>
-<script type="text/app">
+<script>
 /* a tap outside the ⋮ menu closes it */
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest('#mMenu, [aria-label="More"]')) mMenu.classList.add("hidden");
@@ -5387,7 +5180,7 @@ body.noting #memo{background:var(--card)!important}
 #mSheet button { border-bottom:1px solid var(--line); }
 
 </style>
-<script type="text/app" id="note-toolbar-order">
+<script id="note-toolbar-order">
 (function () {
   const read = (k, f) => { try { return JSON.parse(localStorage.getItem(k)) || f; } catch (e) { return f; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -5466,17 +5259,9 @@ body.noting #memo{background:var(--card)!important}
 #memo #mTools .tmain{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important;gap:5px;touch-action:pan-x}
 #memo #mTools .tmain button{flex:none!important}
 </style>
-<script type="text/app">
-/* keep the toolbar just above the keyboard */
-if (window.visualViewport) {
-  const fit = () => { memo.style.bottom = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + "px"; };
-  visualViewport.addEventListener("resize", fit);
-  visualViewport.addEventListener("scroll", fit);
-}
-</script>
 <style>#mCards div{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}</style>
 
-  <script type="text/app" id="cash-notes-indexeddb-storage">
+  <script id="cash-notes-indexeddb-storage">
   /*
    * Cash & Notes storage upgrade
    * Main financial data is stored in IndexedDB. localStorage is used only
@@ -5744,7 +5529,7 @@ if (window.visualViewport) {
     });
   })();
   </script>
-<script type="text/app">
+<script>
 /* ask to share after saving money received, and remember each customer's number */
 (function () {
   let party = "", waiting = null;
@@ -5818,7 +5603,7 @@ if (window.visualViewport) {
   };
 })();
 </script>
-<script type="text/app">
+<script>
 /* notes: capital letter on every line, aligned list lines, and a record of changes */
 (function () {
   const MARK = /^([☐☑•]|\d+[.)])\s+/;
@@ -5893,55 +5678,49 @@ if (window.visualViewport) {
   });
 })();
 </script>
-<div id="loading" style="position:fixed;inset:0;z-index:99990;background:#f2f5f3;display:flex;align-items:center;justify-content:center;font:16px sans-serif">Loading…</div>
+
 <script>
-/* data lives in the app's database (IndexedDB), which holds far more than localStorage */
-(async function () {
-  const KEY = "cashDrawerManager_v1", FLAG = "cdm_in_db";
-  const wait = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  let db = null;
-  const write = (v) => new Promise((ok, no) => {
-    const t = db.transaction("kv", "readwrite", { durability: "strict" });
-    t.oncomplete = ok;
-    t.onerror = t.onabort = () => no(t.error);
-    t.objectStore("kv").put(v, KEY);
-  });
-  const old = localStorage.getItem(KEY), moved = localStorage.getItem(FLAG) === "1";
-  let value = null;
-  try {
-    const req = indexedDB.open("cashNotes", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("kv");
-    db = await wait(req);
-    value = await wait(db.transaction("kv").objectStore("kv").get(KEY));
-    if (value == null && !moved) {
-      /* first run: copy the old data across, read it back, then mark it moved */
-      if (old != null) {
-        JSON.parse(old);
-        await write(old);
-        value = await wait(db.transaction("kv").objectStore("kv").get(KEY));
-        if (value !== old) throw new Error("copy did not match");
-      }
-      localStorage.setItem(FLAG, "1");
-    }
-    if (value == null && moved && old != null) throw new Error("database is empty");
-  } catch (e) {
-    /* never start on old or empty data: that could overwrite the real records */
-    document.getElementById("loading").textContent = "Could not open your data. Close the app and open it again. Do not uninstall. (" + (e && e.message) + ")";
-    return;
+/* Settings, Backup: where each copy goes, when it was last saved, and buttons to change it */
+(function () {
+  const status = document.getElementById("backupStatus");
+  document.getElementById("driveLabel").closest("button").classList.add("hidden");
+  const panel = document.createElement("div");
+  status.after(panel);
+  const when = (ms) => ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "Never";
+  function block(title, lines, buttons) {
+    const box = document.createElement("div");
+    box.style.cssText = "border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0";
+    const head = document.createElement("b");
+    head.textContent = title;
+    box.append(head);
+    lines.forEach((t) => { const p = document.createElement("div"); p.textContent = t; p.style.cssText = "font-size:13px;margin-top:4px;word-break:break-word"; box.append(p); });
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+    buttons.forEach(([label, run]) => { const b = document.createElement("button"); b.className = "btn light small"; b.textContent = label; b.onclick = run; row.append(b); });
+    box.append(row);
+    return box;
   }
-  window.appStore = {
-    value: value,
-    save(v, fail) { this.value = v; write(v).catch(fail); },
-  };
-  if (document.readyState === "loading") await new Promise((ok) => document.addEventListener("DOMContentLoaded", ok));
-  document.querySelectorAll('script[type="text/app"]').forEach((held) => {
-    const run = document.createElement("script");
-    if (held.id) run.id = held.id;
-    run.textContent = held.textContent;
-    held.replaceWith(run);
-  });
-  document.dispatchEvent(new Event("DOMContentLoaded"));
-  document.getElementById("loading").remove();
+  function draw() {
+    if (!window.Android || !Android.backupInfo) {
+      panel.textContent = "Install the new APK to see and change backup locations.";
+      return;
+    }
+    const i = JSON.parse(Android.backupInfo());
+    const phone = [["Change folder", () => Android.chooseFolder()]];
+    if (i.custom) phone.push(["Use default", () => { Android.defaultFolder(); again(); }]);
+    const drive = [[i.drive ? "Change file" : "Set up", () => linkDrive()]];
+    if (i.drive) drive.push(["Turn off", () => ask("Stop backing up to Google Drive?", () => { Android.unlinkDrive(); draw(); })]);
+    panel.replaceChildren(
+      block("📱 Phone", ["Saved in: " + i.folder, "Last backup: " + when(i.lastPhone)], phone),
+      block("☁ Google Drive", !i.drive ? ["Not set up"] : ["File: " + i.drive, "Last backup: " + when(i.lastDrive)].concat(i.isDrive ? ["Uploads when the phone is online."] : ["⚠ This file is not in Google Drive. Tap Change file and choose Drive."]), drive));
+  }
+  const again = () => { if (hasRecords()) Android.backup(JSON.stringify(data)); draw(); };
+  window.onFolderChosen = again;
+  const done = onBackup;
+  onBackup = function (phone, drive) { done(phone, drive); draw(); };
+  const render = renderSettings;
+  renderSettings = function () { render(); draw(); };
+  draw();
 })();
 </script>
 </body>
