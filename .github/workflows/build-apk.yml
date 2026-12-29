@@ -268,6 +268,41 @@ jobs:
                       } });
                   }
 
+                  /* Send a receipt straight to one number on SMS or WhatsApp */
+                  @JavascriptInterface
+                  public void sendTo(String number, String via, String text, String b64) {
+                      if (via.equals("sms")) {
+                          Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + number));
+                          i.putExtra("sms_body", text);
+                          try { startActivity(i); } catch (Exception e) { js("msg('No SMS app found.')"); }
+                          return;
+                      }
+                      Uri pic = b64.isEmpty() ? null : store("receipt-" + System.currentTimeMillis() + ".png", "image/png", b64);
+                      if (!b64.isEmpty() && pic == null) { js("msg('Could not prepare the picture.')"); return; }
+                      for (String app : new String[] {"com.whatsapp", "com.whatsapp.w4b"}) {
+                          Intent i;
+                          if (pic == null) {
+                              i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + number + "?text=" + Uri.encode(text)));
+                          } else {
+                              i = new Intent(Intent.ACTION_SEND);
+                              i.setType("image/png");
+                              i.putExtra(Intent.EXTRA_STREAM, pic);
+                              i.putExtra("jid", number + "@s.whatsapp.net");
+                              i.setClipData(android.content.ClipData.newRawUri("receipt", pic));
+                              i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                          }
+                          i.setPackage(app);
+                          try { startActivity(i); return; } catch (Exception e) { }
+                      }
+                      js("msg('WhatsApp was not found.')");
+                  }
+
+                  @JavascriptInterface
+                  public void pickContact() {
+                      startActivityForResult(new Intent(Intent.ACTION_PICK,
+                              android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI), 7301);
+                  }
+
                   /* Send SMS button: open the phone's share menu with the receipt text */
                   @JavascriptInterface
                   public void shareText(String text) {
@@ -360,6 +395,12 @@ jobs:
               protected void onActivityResult(int request, int result, Intent data) {
                   if (result != RESULT_OK || data == null || data.getData() == null) return;
                   final Uri uri = data.getData();
+                  if (request == 7301) {
+                      try (Cursor c = getContentResolver().query(uri, new String[] {"data1"}, null, null, null)) {
+                          if (c != null && c.moveToFirst()) js("onContact(" + JSONObject.quote(c.getString(0)) + ")");
+                      } catch (Exception e) { js("msg('Could not read that contact.')"); }
+                      return;
+                  }
                   if (request == LINK_DRIVE) {
                       try {
                           getContentResolver().takePersistableUriPermission(uri,
