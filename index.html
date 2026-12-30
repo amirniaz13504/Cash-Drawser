@@ -5832,5 +5832,25 @@ body .balance,body button.btn:not(.light):not(.out):not(.red):not(.danger),body 
   nBody.addEventListener("input", () => setTimeout(show, 0));
 })();
 </script>
+<style id="short-receipt">
+/* receipt screen: fits on one page, text hidden until asked for */
+#receiptDlg #receiptCanvas{display:block;width:auto!important;height:auto!important;max-width:100%!important;max-height:48vh!important;margin:8px auto!important}
+#receiptDlg #receiptActions{display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;margin:0!important}
+#receiptDlg #receiptActions button{margin:0!important;width:100%!important}
+#receiptDlg #receiptText{display:none}
+#receiptDlg #receiptText.show{display:block;max-height:22vh}
+#receiptDlg strong{display:none}
+#receiptDlg .card{padding:12px!important}
+</style>
+<script>
+(function () {
+  const box = document.getElementById("receiptText");
+  const b = document.createElement("button");
+  b.className = "btn light small";
+  b.textContent = "View text";
+  b.onclick = () => (b.textContent = box.classList.toggle("show") ? "Hide text" : "View text");
+  box.before(b);
+})();
+</script>
 </body>
 </html>
