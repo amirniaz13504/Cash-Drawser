@@ -2148,7 +2148,7 @@ header small{color:#718078!important;font-size:11px!important;opacity:1!importan
         const label = mixed ? "MIXED PAYMENT" : (isCash(e) ? (e.type === "in" ? "CASH IN" : "CASH OUT") : e.method.toUpperCase());
         const notesLine = e.noNotes ? "<p>Amount only</p>" : (isCash(e) ? `<p>${DENOMS.filter(d => (Number(e.notes?.[d]) || 0) > 0).map(d => `${d} × ${e.notes[d]}`).join("　")}</p>` : "");
         const otherLine = mixed ? `<p>${e.otherPayments.map(p => `${escapeHtml(p.method)}: ${money(p.amount)}`).join(" · ")}</p>` : "";
-        return `<div class="entry"><div class="row"><b>${e.type === "in" ? "＋ Received" : "− Paid"} · ${money(sumEntry(e))}</b><span class="tag ${e.type === "in" ? "in" : "outtag"}">${label}</span></div><p>No. ${rcp(e.id)} · ${escapeHtml(dmy(e.date))} ${escapeHtml(formatTime12(e.time))} · ${escapeHtml(e.party)}</p>${notesLine}${otherLine}${e.description ? `<p>${escapeHtml(e.description)}</p>` : ""}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`;
+        return `<div class="entry"><div class="row"><b>${e.type === "in" ? "＋ Received" : "− Paid"} · ${money(sumEntry(e))}</b><span class="tag ${e.type === "in" ? "in" : "outtag"}">${label}</span></div><p>No. ${rcp(e.id)} · ${escapeHtml(dmy(e.date))} ${escapeHtml(formatTime12(e.time))}${e.party ? `<br><span class="who">${escapeHtml(e.party)}</span>` : ""}</p>${notesLine}${otherLine}${e.description ? `<p>${escapeHtml(e.description)}</p>` : ""}<div class="row" style="margin-top:8px"><button class="btn small" onclick="openReceipt(${e.id})">Receipt</button><button class="btn light small" onclick="viewEntry(${e.id})">Details</button><button class="btn light small" onclick="editEntry(${e.id})">Edit</button><button class="btn light small" onclick="deleteEntry(${e.id})">Delete</button></div></div>`;
       }
       function renderHistory() {
         let date = document.getElementById("historyDate").value,
@@ -6058,6 +6058,10 @@ function renameCustomer() {
 #savedNo input[type=radio],#numberDlg input[type=radio]{width:22px!important;height:22px!important;min-width:22px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;flex:none!important}
 #savedNo span{flex:1;text-align:left}
 #savedNo button{margin:6px 0 0!important}
+</style>
+<style id="who-name">
+/* customer name stands out: bold, dark, on a light green mark; same size as the rest */
+.entry .who{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;background:#d5f5e9;color:#10251a;font-weight:800}
 </style>
 </body>
 </html>
