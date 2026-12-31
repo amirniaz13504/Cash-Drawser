@@ -5583,18 +5583,46 @@ body.noting #memo{background:var(--card)!important}
     else if (d.startsWith("0")) d = "92" + d.slice(1);
     return d;
   };
+  /* saved numbers sit on the receipt screen with tick boxes; the last one used starts ticked */
+  let ticked = new Set();
+  const lastUsed = () => (data.lastNumbers || {})[who()] || [];
   function showSaved() {
     const box = document.getElementById("savedNo"), list = saved();
-    box.textContent = list.length ? list.map((c) => c.name).join(", ") + "  " : "";
+    box.replaceChildren();
     if (!list.length) return;
+    ticked = new Set([...ticked].filter((n) => list.some((c) => c.num === n)));
+    if (!ticked.size) {
+      const before = list.filter((c) => lastUsed().includes(c.num));
+      ticked.add((before[0] || list[0]).num);
+    }
+    list.forEach((c) => {
+      const row = document.createElement("label");
+      row.style.cssText = "display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;font-size:14px";
+      const tick = document.createElement("input");
+      tick.type = "radio";
+      tick.name = "sendTo";
+      tick.style.cssText = "width:22px;height:22px;flex:none;margin:0";
+      tick.checked = ticked.has(c.num);
+      tick.onchange = () => (ticked = new Set([c.num]));
+      const name = document.createElement("span");
+      name.textContent = c.name;
+      row.append(tick, name);
+      box.append(row);
+    });
     const b = document.createElement("button");
     b.className = "btn light small";
     b.textContent = "Add / remove numbers";
     b.onclick = () => contactsBox(null);
     box.append(b);
   }
+  function remember(nums) {
+    if (!who()) return;
+    (data.lastNumbers = data.lastNumbers || {})[who()] = nums;
+    persist();
+  }
   const draw = drawReceipt;
   drawReceipt = function (opts) {
+    ticked = new Set();
     party = opts.party === "Cash Change" ? "" : String(opts.party || "");
     draw(opts);
     showSaved();
@@ -5626,10 +5654,11 @@ body.noting #memo{background:var(--card)!important}
         const row = document.createElement("div");
         row.style.cssText = "display:flex;align-items:center;gap:8px;margin:8px 0";
         const tick = document.createElement("input");
-        tick.type = "checkbox";
+        tick.type = "radio";
+        tick.name = "pickOne";
         tick.style.cssText = "width:22px;height:22px;flex:none";
         tick.checked = checked.has(c.num);
-        tick.onchange = () => (tick.checked ? checked.add(c.num) : checked.delete(c.num));
+        tick.onchange = () => { checked.clear(); checked.add(c.num); };
         const label = document.createElement("span");
         label.textContent = c.name;
         label.style.flex = "1";
@@ -5646,6 +5675,7 @@ body.noting #memo{background:var(--card)!important}
       const n = intl(tel.value);
       if (n.length < 10 || n.length > 15) { msg("Enter a full mobile number."); return false; }
       if (!list.some((c) => c.num === n)) list.push({ name: name.value.trim() || party || "Contact " + (list.length + 1), num: n });
+      checked.clear();
       checked.add(n);
       name.value = tel.value = "";
       store();
@@ -5664,6 +5694,9 @@ body.noting #memo{background:var(--card)!important}
       const picked = list.filter((c) => checked.has(c.num));
       if (!picked.length) { msg("Tick at least one contact."); return; }
       back.remove();
+      ticked = new Set(picked.map((c) => c.num));
+      remember([...ticked]);
+      showSaved();
       sendAll(via, picked);
     };
     render();
@@ -5683,8 +5716,11 @@ body.noting #memo{background:var(--card)!important}
   };
   window.sendReceipt = (via) => {
     const list = saved();
-    if (list.length === 1) go(via, list[0].num);
-    else contactsBox(via);
+    if (!list.length) { contactsBox(via); return; }
+    const picked = list.filter((c) => ticked.has(c.num));
+    if (!picked.length) { msg("Tick a name first."); return; }
+    remember(picked.map((c) => c.num));
+    sendAll(via, picked);
   };
   const save = saveEntry;
   saveEntry = function () {
