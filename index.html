@@ -4367,7 +4367,7 @@ function onBiometric(ok) {
 <div id="nBody" contenteditable="true"></div>
 <div id="tView" class="hidden"></div><div id="tSum" class="hidden"></div>
 <div id="mTools">
-<div class="tmain"><button data-c="bold"><b>B</b></button><button data-m="• " aria-label="Dots">• List</button><button data-c="underline"><u>U</u></button><button data-c="italic"><i>I</i></button><button data-c="fontSize" data-v="6">H<sub>1</sub></button><button data-c="fontSize" data-v="5">H<sub>2</sub></button><button data-c="fontSize" data-v="4">H<sub>3</sub></button><button data-c="fontSize" data-v="3">Normal</button><button data-c="fontSize" data-v="2">Small</button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-m="☐ " aria-label="Checklist">☑</button><button data-m="num" aria-label="Numbers">1. List</button><button data-c="hiliteColor" data-v="#ffe680">Mark</button><button data-c="removeFormat">Clear</button></div>
+<div class="tmain"><button data-c="bold"><b>B</b></button><button data-m="• " aria-label="Dots">• List</button><button data-c="underline"><u>U</u></button><button data-c="italic"><i>I</i></button><button data-c="fontSize" data-v="6">H<sub>1</sub></button><button data-c="fontSize" data-v="5">H<sub>2</sub></button><button data-c="fontSize" data-v="4">H<sub>3</sub></button><button data-c="fontSize" data-v="3">Normal</button><button data-c="fontSize" data-v="2">Small</button><button data-c="justifyLeft">Left</button><button data-c="justifyCenter">Middle</button><button data-c="justifyRight">Right</button><button data-m="☐ " aria-label="Checklist">☑</button><button data-m="num" aria-label="Numbers">1. List</button><button data-c="hiliteColor" data-v="#a8f0d8">Mark</button><button data-c="removeFormat">Clear</button></div>
 </div>
 </div>
 <div id="mSheet" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')"><div></div></div>
@@ -4952,7 +4952,7 @@ mTools.addEventListener("click", (e) => {
   if (b.dataset.m) return listMark(b.dataset.m);
   nBody.focus();
   document.execCommand("styleWithCSS", false, b.dataset.c === "hiliteColor");
-  document.execCommand(b.dataset.c, false, b.dataset.v);
+  document.execCommand(b.dataset.c, false, b.dataset.c === "hiliteColor" && b.classList.contains("on") ? "transparent" : b.dataset.v);
   saveNote();
 });
 document.execCommand("defaultParagraphSeparator", false, "div");
@@ -5572,7 +5572,11 @@ body.noting #memo{background:var(--card)!important}
 (function () {
   let party = "", waiting = null;
   const who = () => party.trim().toLowerCase();
-  const saved = () => (data.contacts || {})[who()] || "";
+  /* each customer has a list of {n, name}; a single old number is carried over */
+  const saved = () => {
+    const v = (data.contacts || {})[who()];
+    return !v ? [] : typeof v === "string" ? [{ name: party, num: v }] : v;
+  };
   const intl = (n) => {
     let d = String(n).replace(/\D/g, "");
     if (d.startsWith("00")) d = d.slice(2);
@@ -5580,13 +5584,13 @@ body.noting #memo{background:var(--card)!important}
     return d;
   };
   function showSaved() {
-    const box = document.getElementById("savedNo"), n = saved();
-    box.textContent = n ? party + ": +" + n + "  " : "";
-    if (!n) return;
+    const box = document.getElementById("savedNo"), list = saved();
+    box.textContent = list.length ? list.map((c) => c.name).join(", ") + "  " : "";
+    if (!list.length) return;
     const b = document.createElement("button");
     b.className = "btn light small";
-    b.textContent = "Change number";
-    b.onclick = () => askNumber(null);
+    b.textContent = "Add / remove numbers";
+    b.onclick = () => contactsBox(null);
     box.append(b);
   }
   const draw = drawReceipt;
@@ -5602,33 +5606,86 @@ body.noting #memo{background:var(--card)!important}
     else if (via === "pic") shareReceipt();
     else location.href = via === "sms" ? "sms:" + n + "?body=" + encodeURIComponent(text) : "https://wa.me/" + n + "?text=" + encodeURIComponent(text);
   }
-  function askNumber(via) {
+  function contactsBox(via) {
+    let list = saved().map((c) => ({ ...c }));
+    const checked = new Set(list.length ? [list[0].num] : []);
     const back = document.createElement("div");
     back.id = "numberDlg";
     back.style.cssText = "position:fixed;inset:0;z-index:99000;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px";
-    back.innerHTML = '<div class="card" style="width:100%;max-width:360px;margin:0"><b></b><input type="tel" placeholder="03XX XXXXXXX" style="margin:10px 0"><div class="row" style="gap:6px"><button class="btn light small">Contacts</button><button class="btn light small">Cancel</button><button class="btn small">OK</button></div></div>';
-    back.querySelector("b").textContent = "Number for " + (party || "this receipt");
-    const input = back.querySelector("input"), [pick, cancel, ok] = back.querySelectorAll("button");
-    input.value = saved() ? "+" + saved() : "";
-    const close = () => { back.remove(); waiting = null; };
+    back.innerHTML = '<div class="card" style="width:100%;max-width:360px;margin:0;max-height:90vh;overflow:auto"><b></b><div></div><input placeholder="Name"><input type="tel" placeholder="03XX XXXXXXX" style="margin:6px 0"><div style="display:flex;gap:6px"><button class="btn light small">Contacts</button><button class="btn light small">Add number</button></div><div style="display:flex;gap:6px;margin-top:12px"><button class="btn light small">Close</button><button class="btn small">Send</button></div></div>';
+    back.querySelector("b").textContent = party || "This receipt";
+    const rows = back.querySelector("b").nextElementSibling;
+    const [name, tel] = back.querySelectorAll("input");
+    const [pick, add, close, send] = back.querySelectorAll("button");
+    const store = () => {
+      if (who()) { (data.contacts = data.contacts || {})[who()] = list; persist(); }
+      showSaved();
+    };
+    const render = () => {
+      rows.replaceChildren(...list.map((c) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;gap:8px;margin:8px 0";
+        const tick = document.createElement("input");
+        tick.type = "checkbox";
+        tick.style.cssText = "width:22px;height:22px;flex:none";
+        tick.checked = checked.has(c.num);
+        tick.onchange = () => (tick.checked ? checked.add(c.num) : checked.delete(c.num));
+        const label = document.createElement("span");
+        label.textContent = c.name;
+        label.style.flex = "1";
+        const del = document.createElement("button");
+        del.className = "btn light small";
+        del.textContent = "Remove";
+        del.onclick = () => ask("Remove " + c.name + "?", () => { list = list.filter((q) => q !== c); checked.delete(c.num); store(); render(); });
+        row.append(tick, label, del);
+        return row;
+      }));
+      send.classList.toggle("hidden", !via);
+    };
+    const addTyped = () => {
+      const n = intl(tel.value);
+      if (n.length < 10 || n.length > 15) { msg("Enter a full mobile number."); return false; }
+      if (!list.some((c) => c.num === n)) list.push({ name: name.value.trim() || party || "Contact " + (list.length + 1), num: n });
+      checked.add(n);
+      name.value = tel.value = "";
+      store();
+      render();
+      return true;
+    };
     pick.onclick = () => {
-      waiting = input;
+      waiting = { name, tel, done: addTyped };
       if (window.Android && Android.pickContact) Android.pickContact();
       else msg("Contacts need the new APK. Type the number instead.");
     };
-    cancel.onclick = close;
-    ok.onclick = () => {
-      const n = intl(input.value);
-      if (n.length < 10 || n.length > 15) { msg("Enter a full mobile number."); return; }
-      if (who()) { (data.contacts = data.contacts || {})[who()] = n; persist(); }
-      close();
-      showSaved();
-      if (via) go(via, n);
+    add.onclick = addTyped;
+    close.onclick = () => { back.remove(); waiting = null; };
+    send.onclick = () => {
+      if (tel.value.trim() && !addTyped()) return;
+      const picked = list.filter((c) => checked.has(c.num));
+      if (!picked.length) { msg("Tick at least one contact."); return; }
+      back.remove();
+      sendAll(via, picked);
     };
+    render();
     document.body.append(back);
   }
-  window.onContact = (n) => { if (waiting) waiting.value = n; };
-  window.sendReceipt = (via) => { if (saved()) go(via, saved()); else askNumber(via); };
+  /* WhatsApp and SMS open one chat at a time, so the rest wait behind a "next" button */
+  function sendAll(via, people) {
+    const [first, ...rest] = people;
+    go(via, first.num);
+    if (rest.length) ask("After sending, continue with " + rest[0].name + "?", () => sendAll(via, rest));
+  }
+  window.onContact = (n, who2) => {
+    if (!waiting) return;
+    waiting.tel.value = n;
+    waiting.name.value = who2 || "";
+    waiting.done();
+  };
+  window.sendReceipt = (via) => {
+    const list = saved();
+    if (list.length === 1) go(via, list[0].num);
+    else contactsBox(via);
+  };
   const save = saveEntry;
   saveEntry = function () {
     const type = formType, before = new Map(data.entries.map((x) => [x.id, JSON.stringify(x)]));
@@ -5850,6 +5907,113 @@ body .balance,body button.btn:not(.light):not(.out):not(.red):not(.danger),body 
   b.textContent = "View text";
   b.onclick = () => (b.textContent = box.classList.toggle("show") ? "Hide text" : "View text");
   box.before(b);
+})();
+</script>
+<style id="tool-state">
+#mTools button.on{background:linear-gradient(135deg,#04cf9e 0%,#05a885 55%,#067d69 100%)!important;color:#fff!important}
+#nBody [style*="background-color: rgb(255, 230, 128)"]{background-color:#a8f0d8!important}
+</style>
+<script>
+/* toolbar shows which styles are on at the cursor */
+(function () {
+  function state() {
+    const sel = getSelection(), node = sel.anchorNode;
+    if (!node || !nBody.contains(node)) return;
+    let marked = false;
+    for (let e = node.nodeType === 3 ? node.parentElement : node; e && e !== nBody; e = e.parentElement) {
+      const c = e.style.backgroundColor;
+      if (c) { marked = c !== "transparent" && c !== "rgba(0, 0, 0, 0)"; break; }
+    }
+    const line = curLine(), text = line ? line.textContent : "";
+    mTools.querySelectorAll("button[data-c],button[data-m]").forEach((b) => {
+      const c = b.dataset.c, m = b.dataset.m;
+      let on = false;
+      if (m) on = m === "num" ? /^\d+[.)]\s/.test(text) : m.trim() === "☐" ? /^[☐☑]/.test(text) : text.startsWith(m);
+      else if (c === "hiliteColor") on = marked;
+      else if (c === "fontSize") on = document.queryCommandValue(c) === b.dataset.v;
+      else if (c !== "removeFormat") on = document.queryCommandState(c);
+      b.classList.toggle("on", on);
+    });
+  }
+  document.addEventListener("selectionchange", state);
+  nBody.addEventListener("input", state);
+  mTools.addEventListener("click", () => setTimeout(state, 0));
+})();
+
+/* a customer changed shop name, place or owner: replace the old name everywhere */
+function renameCustomer() {
+  const back = document.createElement("div");
+  back.id = "renameDlg";
+  back.style.cssText = "position:fixed;inset:0;z-index:99000;background:#0007;display:flex;align-items:center;justify-content:center;padding:16px";
+  back.innerHTML = '<div class="card" style="width:100%;max-width:360px;margin:0"><b>Replace customer name</b><input list="renameList" placeholder="Old name" style="margin:10px 0 0"><datalist id="renameList"></datalist><input placeholder="New name" style="margin:8px 0 10px"><div class="row" style="gap:6px"><button class="btn light small">Cancel</button><button class="btn small">Replace</button></div></div>';
+  const [from, to] = back.querySelectorAll("input"), [cancel, ok] = back.querySelectorAll("button");
+  [...new Set(data.entries.map((x) => x.party).filter(Boolean))].sort().forEach((n) => back.querySelector("datalist").append(new Option(n)));
+  cancel.onclick = () => back.remove();
+  ok.onclick = () => {
+    const a = from.value.trim(), b = to.value.trim();
+    if (a.length < 3 || !b || a === b) { msg("Enter the old name (3 letters or more) and the new name."); return; }
+    /* whole words only, so "Ali" never changes "Alina" */
+    const find = new RegExp("(?<![\\p{L}\\p{N}])" + a.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\p{L}\\p{N}])", "giu");
+    const swap = (t) => String(t).replace(find, () => b);
+    const has = (t) => { find.lastIndex = 0; const r = find.test(String(t || "")); find.lastIndex = 0; return r; };
+    const fields = ["party", "purpose", "note", "remarks"];
+    const entries = data.entries.filter((x) => fields.some((f) => typeof x[f] === "string" && has(x[f])));
+    const notes = ((data.memo && data.memo.items) || []).filter((n) => has(n.title) || has(n.body));
+    if (!entries.length && !notes.length) { msg("The old name was not found."); return; }
+    const taken = data.entries.some((x) => String(x.party || "").toLowerCase() === b.toLowerCase());
+    back.remove();
+    ask("Replace \"" + a + "\" with \"" + b + "\" in " + entries.length + " cash entries and " + notes.length + " notes?" + (taken ? " The new name already exists, so both will be joined and cannot be separated again." : ""), () => {
+      if (window.Android && (!Android.saveSafety || !Android.saveSafety("cash-drawer-before-rename-" + Date.now() + ".json", JSON.stringify(data)))) {
+        msg("The safety copy could not be saved. Nothing was changed.");
+        return;
+      }
+      entries.forEach((x) => fields.forEach((f) => { if (typeof x[f] === "string") x[f] = swap(x[f]); }));
+      notes.forEach((n) => {
+        n.title = swap(n.title || "");
+        n.body = swap(n.body || "");
+        if (n.html) {
+          const doc = new DOMParser().parseFromString(n.html, "text/html");
+          const walk = document.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+          for (let t = walk.nextNode(); t; t = walk.nextNode()) t.data = swap(t.data);
+          n.html = doc.body.innerHTML;
+        }
+        n.edited = Date.now();
+        n.changes = (n.changes || []).concat(n.edited).slice(-30);
+      });
+      const c = data.contacts, key = a.toLowerCase();
+      if (c && c[key] && key !== b.toLowerCase()) {
+        const list = (v, name) => (!v ? [] : typeof v === "string" ? [{ num: v, name }] : v);
+        const joined = list(c[b.toLowerCase()], b);
+        list(c[key], a).forEach((x) => { if (!joined.some((y) => y.num === x.num)) joined.push(x); });
+        c[b.toLowerCase()] = joined;
+        delete c[key];
+      }
+      persist();
+      renderAll();
+      renderHistory();
+      drawMemo();
+      msg("Name replaced.");
+    });
+  };
+  document.body.append(back);
+}
+(function () {
+  const make = (cls) => {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.textContent = "✎ Replace customer name";
+    b.onclick = renameCustomer;
+    return b;
+  };
+  const row = document.querySelector('[onclick="clearHistoryFilter()"]').parentElement;
+  row.after(make("btn light small"));
+  const settings = noteSettings;
+  noteSettings = function () {
+    settings();
+    const b = make("");
+    b.addEventListener("click", () => mSheet.classList.add("hidden"));
+    mSheet.firstElementChild.append(b);
+  };
 })();
 </script>
 </body>
